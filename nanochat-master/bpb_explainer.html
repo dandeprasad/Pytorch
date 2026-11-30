@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bits per Byte: Why Normalize by Bytes?</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #10131d;
+      --panel: #191e2b;
+      --panel-light: #202738;
+      --text: #f3f5fb;
+      --muted: #aab4c8;
+      --cyan: #66d9ef;
+      --yellow: #ffd166;
+      --pink: #ff7b9c;
+      --green: #83e6a1;
+      --line: #354057;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 50% -20%, #283754 0, transparent 55%),
+        var(--bg);
+      color: var(--text);
+      font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    main {
+      width: min(940px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 48px 0 72px;
+    }
+
+    h1, h2, p { margin-top: 0; }
+    h1 {
+      max-width: 760px;
+      margin-bottom: 12px;
+      font-size: clamp(2.2rem, 7vw, 4.3rem);
+      line-height: 1.04;
+      letter-spacing: -0.045em;
+    }
+    h2 { font-size: 1.45rem; line-height: 1.25; }
+    p { color: var(--muted); }
+    strong { color: var(--text); }
+
+    .eyebrow {
+      color: var(--cyan);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    .lead {
+      max-width: 690px;
+      margin-bottom: 28px;
+      font-size: 1.13rem;
+    }
+
+    .card {
+      margin: 20px 0;
+      padding: clamp(20px, 4vw, 32px);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: color-mix(in srgb, var(--panel) 94%, transparent);
+      box-shadow: 0 18px 50px #00000024;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+      margin-top: 24px;
+    }
+
+    label { display: block; color: var(--muted); font-size: .94rem; }
+    input[type="range"] {
+      width: 100%;
+      margin: 12px 0 2px;
+      accent-color: var(--yellow);
+    }
+
+    output {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      font-weight: 750;
+    }
+
+    .bytes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin: 22px 0 10px;
+    }
+
+    .byte {
+      display: grid;
+      min-width: 76px;
+      min-height: 72px;
+      place-content: center;
+      padding: 8px 12px;
+      border: 1px solid #68d7e980;
+      border-radius: 13px;
+      background: #66d9ef12;
+      text-align: center;
+    }
+    .byte b { color: var(--cyan); font-size: 1.25rem; }
+    .byte small { color: var(--muted); font-size: .7rem; }
+
+    .tokenizations {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 20px;
+    }
+
+    .model {
+      padding: 17px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: var(--panel-light);
+    }
+    .model h3 { margin: 0 0 12px; font-size: 1rem; }
+    .token-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-height: 38px;
+      align-items: center;
+    }
+    .token {
+      padding: 4px 9px;
+      border: 1px solid #ffd16680;
+      border-radius: 8px;
+      background: #ffd16618;
+      color: var(--yellow);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .token-count { margin: 12px 0 0; font-size: .85rem; }
+
+    .equation {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin: 24px 0 12px;
+      text-align: center;
+    }
+    .term {
+      min-width: 125px;
+      padding: 15px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #111622;
+    }
+    .term b { display: block; font-size: 1.45rem; font-variant-numeric: tabular-nums; }
+    .term small { color: var(--muted); }
+    .operator { color: var(--muted); font-size: 1.5rem; }
+    .loss b { color: var(--pink); }
+    .byte-total b { color: var(--cyan); }
+    .result b { color: var(--green); }
+
+    .probability {
+      padding: 16px;
+      border-left: 3px solid var(--pink);
+      border-radius: 0 12px 12px 0;
+      background: #ff7b9c0d;
+    }
+
+    .callout {
+      padding: 18px 20px;
+      border: 1px solid #66d9ef50;
+      border-radius: 14px;
+      background: #66d9ef0b;
+    }
+    .callout p:last-child { margin-bottom: 0; }
+    .warning {
+      border-color: #ffd16650;
+      background: #ffd1660b;
+    }
+
+    code {
+      padding: .12em .4em;
+      border-radius: 5px;
+      background: #0e1119;
+      color: var(--cyan);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    .steps { padding-left: 1.3rem; color: var(--muted); }
+    .steps li { padding: 5px 0 5px 5px; }
+    .footnote { font-size: .88rem; }
+
+    @media (max-width: 620px) {
+      main { padding-top: 32px; }
+      .controls, .tokenizations { grid-template-columns: 1fr; }
+      .term { min-width: 110px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">A visual guide to model evaluation</p>
+    <h1>Why measure loss per byte?</h1>
+    <p class="lead">
+      Tokenizers can divide the same text into different numbers of tokens.
+      Bits per byte (BPB) puts the model's prediction loss over a common unit:
+      the original text's bytes.
+    </p>
+
+    <section class="card" aria-labelledby="example-title">
+      <h2 id="example-title">Start with the text “cat”</h2>
+      <p>For this ASCII example, each character is one UTF-8 byte.</p>
+      <div class="bytes" aria-label="The word cat has three bytes">
+        <div class="byte"><b>c</b><small>byte 1</small></div>
+        <div class="byte"><b>a</b><small>byte 2</small></div>
+        <div class="byte"><b>t</b><small>byte 3</small></div>
+      </div>
+      <p><strong>Same text = 3 bytes</strong>, even when tokenizers split it differently.</p>
+
+      <div class="tokenizations">
+        <div class="model">
+          <h3>Tokenizer A: one large token</h3>
+          <div class="token-row"><span class="token">cat</span></div>
+          <p class="token-count">1 token · represents 3 bytes</p>
+        </div>
+        <div class="model">
+          <h3>Tokenizer B: three small tokens</h3>
+          <div class="token-row">
+            <span class="token">c</span><span class="token">a</span><span class="token">t</span>
+          </div>
+          <p class="token-count">3 tokens · together represent 3 bytes</p>
+        </div>
+      </div>
+      <div class="callout" style="margin-top:16px">
+        <p><strong>Why token loss alone is awkward:</strong> “loss per token” uses a different-sized unit for A and B. BPB asks how much prediction loss there is for each byte of the actual text.</p>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="math-title">
+      <p class="eyebrow">The calculation</p>
+      <h2 id="math-title">Turn total surprise into bits per byte</h2>
+      <p>A model assigns probabilities as it predicts the token sequence. The negative log of those probabilities is its loss (its “surprise”). For a sequence, the token losses add up.</p>
+
+      <div class="probability">
+        <strong>Example total loss: 4 bits</strong>
+        <p style="margin:6px 0 0">A total of 4 bits corresponds to probability <code>1/16</code> for the complete sequence, because <code>−log₂(1/16) = 4</code>.</p>
+      </div>
+
+      <div class="equation" aria-label="BPB equals total loss in bits divided by total bytes">
+        <div class="term loss"><b id="loss-display">4.00</b><small>total loss (bits)</small></div>
+        <span class="operator">÷</span>
+        <div class="term byte-total"><b id="bytes-display">3</b><small>text bytes</small></div>
+        <span class="operator">=</span>
+        <div class="term result"><b id="bpb-display">1.33</b><small>bits per byte</small></div>
+      </div>
+
+      <div class="controls">
+        <label for="loss-slider">
+          Change total loss: <output id="loss-output" for="loss-slider">4.00 bits</output>
+          <input id="loss-slider" type="range" min="0.5" max="12" value="4" step="0.1">
+        </label>
+        <label for="bytes-slider">
+          Change text length: <output id="bytes-output" for="bytes-slider">3 bytes</output>
+          <input id="bytes-slider" type="range" min="1" max="12" value="3" step="1">
+        </label>
+      </div>
+      <p class="footnote">Move either slider. More total loss means a worse score; for the same loss, more bytes means less loss per byte.</p>
+    </section>
+
+    <section class="card" aria-labelledby="comparison-title">
+      <p class="eyebrow">The important comparison</p>
+      <h2 id="comparison-title">Same loss, different token counts</h2>
+      <p>
+        Suppose both tokenizers' models assign the complete text a total loss of
+        <strong>4 bits</strong>. One model predicts 1 token, the other predicts 3.
+        They still describe the same 3 bytes of text:
+      </p>
+      <div class="equation">
+        <div class="term"><b>4 ÷ 3</b><small>Tokenizer A: bits ÷ bytes</small></div>
+        <span class="operator">=</span>
+        <div class="term result"><b>1.33</b><small>bits per byte</small></div>
+        <span class="operator">=</span>
+        <div class="term"><b>4 ÷ 3</b><small>Tokenizer B: bits ÷ bytes</small></div>
+        <span class="operator">=</span>
+        <div class="term result"><b>1.33</b><small>bits per byte</small></div>
+      </div>
+      <p>
+        The shared denominator makes the unit comparable. It does <strong>not</strong>
+        force the models to have the same loss: if one predicts the text less well,
+        its total loss and BPB will be higher.
+      </p>
+      <div class="callout warning">
+        <p><strong>Important:</strong> “Both models have 4 bits of loss” is an illustrative assumption, not a guarantee. A model using a different tokenizer may assign a different probability—and therefore a different total loss—to the same text.</p>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="code-title">
+      <p class="eyebrow">Connecting it to nanochat</p>
+      <h2 id="code-title">Where does the byte count come from?</h2>
+      <ol class="steps">
+        <li><code>tok_train.py</code> records the raw byte length represented by each token ID.</li>
+        <li><code>loss_eval.py</code> looks up the byte length for each target token and sums them.</li>
+        <li>It sums the model's prediction losses, converts nats to bits by dividing by <code>ln(2)</code>, then divides by the byte total.</li>
+      </ol>
+      <div class="equation">
+        <div class="term loss"><b>total loss in nats</b></div>
+        <span class="operator">÷ ln(2)</span>
+        <div class="term"><b>total loss in bits</b></div>
+        <span class="operator">÷ bytes</span>
+        <div class="term result"><b>BPB</b></div>
+      </div>
+      <p class="footnote">
+        Special tokens such as BOS have zero counted bytes in this metric, so they do not add to the byte denominator.
+      </p>
+    </section>
+
+    <p class="footnote">
+      In one sentence: <strong>BPB is the model's total prediction surprise divided by how many bytes of text it had to predict.</strong>
+    </p>
+  </main>
+  <script>
+    const lossSlider = document.getElementById("loss-slider");
+    const bytesSlider = document.getElementById("bytes-slider");
+
+    function updateBpb() {
+      const loss = Number(lossSlider.value);
+      const bytes = Number(bytesSlider.value);
+      document.getElementById("loss-output").textContent = `${loss.toFixed(2)} bits`;
+      document.getElementById("bytes-output").textContent = `${bytes} ${bytes === 1 ? "byte" : "bytes"}`;
+      document.getElementById("loss-display").textContent = loss.toFixed(2);
+      document.getElementById("bytes-display").textContent = bytes;
+      document.getElementById("bpb-display").textContent = (loss / bytes).toFixed(2);
+    }
+
+    lossSlider.addEventListener("input", updateBpb);
+    bytesSlider.addEventListener("input", updateBpb);
+    updateBpb();
+  </script>
+</body>
+</html>

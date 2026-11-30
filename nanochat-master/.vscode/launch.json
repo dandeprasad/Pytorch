@@ -1,0 +1,124 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug tokenizer tests",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "pytest",
+            "args": [
+                "-q",
+                "tests\\test_tokenizer.py"
+            ],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "justMyCode": true
+        },
+        {
+            "name": "Debug tokenizer training (small)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "scripts.tok_train",
+            "args": [
+                "--max-chars=2000000",
+                "--vocab-size=2048"
+            ],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "justMyCode": true
+        },
+        {
+            "name": "Debug SFT (RTX 3060)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "scripts.chat_sft",
+            "args": [
+                "--model-tag=rtx3060-12layer-ratio12",
+                "--model-step=100000",
+                "--device-type=cuda",
+                "--max-seq-len=512",
+                "--device-batch-size=1",
+                "--total-batch-size=512",
+                "--eval-tokens=8192",
+                "--chatcore-every=-1"
+            ],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "env": {
+                "PYTHONIOENCODING": "utf-8"
+            },
+            "justMyCode": true
+        },
+        {
+            "name": "Debug minimal SFT (RTX 3060)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "scripts.chat_sft_noddp",
+            "args": [
+                "--model-tag=rtx3060-12layer-ratio12",
+                "--model-step=100000",
+                "--device-type=cuda",
+                "--max-seq-len=512",
+                "--num-iterations=20"
+            ],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "env": {
+                "PYTHONIOENCODING": "utf-8"
+            },
+            "justMyCode": true
+        },
+        // {
+        //     "name": "Debug model training (CUDA, 1 step)",
+        //     "type": "debugpy",
+        //     "request": "launch",
+        //     "module": "scripts.base_train",
+        //     "args": [
+        //         "--device-type=cuda",
+        //         "--depth=4",
+        //         "--max-seq-len=128",
+        //         "--device-batch-size=1",
+        //         "--total-batch-size=128",
+        //         "--num-iterations=1",
+        //         "--eval-every=-1",
+        //         "--eval-tokens=128",
+        //         "--core-metric-every=-1",
+        //         "--sample-every=-1",
+        //         "--model-tag=vscode-debug"
+        //     ],
+        //     "cwd": "${workspaceFolder}",
+        //     "console": "integratedTerminal",
+        //     "env": {
+        //         "PYTHONIOENCODING": "utf-8"
+        //     },
+        //     "justMyCode": true
+        // },
+        {
+            "name": "Train local model (CUDA, 6 GB)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "scripts.base_train",
+            "args": [
+                "--device-type=cuda",
+                "--depth=10",
+                "--aspect-ratio=96",
+                "--head-dim=64",
+                "--max-seq-len=1024",
+                "--device-batch-size=1",
+                "--total-batch-size=1024",
+                "--num-iterations=1000",
+                "--eval-every=-1",
+                "--eval-tokens=1024",
+                "--core-metric-every=-1",
+                "--sample-every=-1",
+                "--model-tag=rtx3060-6gb-10layer"
+            ],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "env": {
+                "PYTHONIOENCODING": "utf-8"
+            },
+            "justMyCode": true
+        }
+    ]
+}
