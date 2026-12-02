@@ -58,6 +58,12 @@ cpu = [
 gpu = [
     "torch==2.9.1",
 ]
+youtube-transcript = [
+    "youtube-transcript-api>=1.0.0",
+]
+audio-transcript = [
+    "faster-whisper>=1.1.0",
+]
 
 [tool.uv]
 default-groups = []

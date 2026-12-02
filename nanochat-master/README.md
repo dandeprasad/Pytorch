@@ -73,6 +73,69 @@ in that file or pass command-line options to change the model size and training 
 If VS Code was already open, run
 **Python: Select Interpreter** and choose `.venv\Scripts\python.exe`, then reload the window.
 
+### Extract a YouTube transcript
+
+Install the optional transcript dependency (use `gpu` instead of `cpu` if using CUDA):
+
+```powershell
+python -m uv sync --extra cpu --extra youtube-transcript
+```
+
+The script defaults to the requested video and prints its English transcript:
+
+```powershell
+python -m scripts.youtube_transcript
+```
+
+Pass another URL or video ID, choose preferred languages, and save as text, SRT, or JSON:
+
+```powershell
+python -m scripts.youtube_transcript "https://www.youtube.com/watch?v=VIDEO_ID" `
+    --languages en,hi --format srt --output transcript.srt
+```
+
+Only captions available through the YouTube Transcript API can be fetched; private videos
+or videos without captions cannot be transcribed by this script.
+
+### Transcribe local MP3 files
+
+Install the optional audio transcription dependency:
+
+```powershell
+python -m uv sync --extra cpu --extra audio-transcript
+```
+
+Transcribe one file, or process all MP3s in a folder:
+
+```powershell
+python -m scripts.audio_transcript "D:\Chromedownloads\another-audio.mp3"
+python -m scripts.audio_transcript "D:\Chromedownloads\audio-folder" --recursive
+```
+
+The default keeps the main transcript in Telugu and writes timestamped `.txt` and `.srt`
+files beside each input. A second automatic pass adds any Devanagari-script candidates
+as clearly marked, unverified cues; review these because script detection does not prove
+the speech is Sanskrit. For another spoken language, pass its Whisper language code, such
+as `--language en` or `--language hi`. CPU transcription of long recordings can take a
+long time. CUDA can be selected with `--device cuda`; on Windows, pass `--cuda-libs`
+pointing to a directory containing compatible cuBLAS and cuDNN DLLs if they are not
+already on `PATH`.
+
+To also create an English translation while retaining detected Devanagari candidates
+alongside it, add `--translate-to-english`:
+
+```powershell
+python -m scripts.audio_transcript "D:\Chromedownloads\another-audio.mp3" `
+    --language te --translate-to-english --device cpu
+```
+
+This writes `another-audio-english-transcript.txt` and
+`another-audio-english-transcript.srt`. Candidate lines remain in Devanagari and are
+marked for review. Automatic detection cannot guarantee that a candidate is Sanskrit or
+find every Sanskrit passage. Translation automatically uses the `medium` model because
+the faster `large-v3-turbo` model may transcribe Telugu instead of translating it; pass
+`--model` to override the model selection.
+
 ### Reproduce and talk to GPT-2
 
 The most fun you can have is to train your own GPT-2 and talk to it. The entire pipeline to do so is contained in the single file [runs/speedrun.sh](runs/speedrun.sh), which is designed to be run on an 8XH100 GPU node. Boot up a new 8XH100 GPU box from your favorite provider (e.g. I use and like [Lambda](https://lambda.ai/service/gpu-cloud)), and kick off the training script:
