@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hugging Face Datasets Catalog</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f5f7fb;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header {
+      background: #fff;
+      border-bottom: 1px solid #dfe4ee;
+      padding: 1.4rem clamp(1rem, 4vw, 3rem);
+    }
+    h1 { margin: 0 0 .25rem; font-size: clamp(1.4rem, 3vw, 2rem); }
+    header p { margin: 0; color: #58647a; }
+    main { max-width: 1800px; margin: auto; padding: 1.25rem clamp(.75rem, 3vw, 2rem) 3rem; }
+    .panel {
+      background: white;
+      border: 1px solid #dfe4ee;
+      border-radius: 12px;
+      padding: 1rem;
+      box-shadow: 0 2px 8px #1720330b;
+    }
+    .controls { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(220px, 2fr) auto; gap: .75rem; align-items: end; }
+    label { display: block; font-weight: 650; margin-bottom: .35rem; }
+    input, select, button {
+      font: inherit;
+      border: 1px solid #c8d0df;
+      border-radius: 7px;
+      padding: .55rem .7rem;
+      background: #fff;
+      color: inherit;
+    }
+    input[type="file"] { width: 100%; }
+    input[type="search"] { width: 100%; }
+    button { cursor: pointer; font-weight: 600; }
+    button:hover:not(:disabled) { background: #f0f4ff; border-color: #8398d0; }
+    button:disabled, input:disabled, select:disabled { opacity: .55; cursor: not-allowed; }
+    .hint, #status { color: #58647a; font-size: .9rem; }
+    #status { margin: .8rem 0 0; min-height: 1.4em; }
+    progress { width: 100%; height: 8px; margin-top: .5rem; }
+    .table-panel { padding: 0; margin-top: 1rem; overflow: hidden; }
+    .table-wrap { overflow: auto; max-height: 68vh; }
+    table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1300px; }
+    th, td { padding: .65rem .75rem; text-align: left; vertical-align: top; border-bottom: 1px solid #e8ebf2; }
+    th { position: sticky; top: 0; z-index: 1; background: #f1f4fa; font-size: .88rem; white-space: nowrap; }
+    td { max-width: 430px; overflow-wrap: anywhere; }
+    td:nth-child(1), td:nth-child(6), td:nth-child(7), td:nth-child(11), td:nth-child(12) { white-space: nowrap; }
+    tbody tr:hover { background: #f8faff; }
+    a { color: #2453ac; }
+    .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .85rem 1rem; }
+    .pager-controls { display: flex; align-items: center; gap: .5rem; }
+    .empty { color: #58647a; padding: 2rem; text-align: center; }
+    @media (max-width: 720px) {
+      .controls { grid-template-columns: 1fr; }
+      .table-wrap { max-height: 60vh; }
+      .pager { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Hugging Face Datasets Catalog</h1>
+    <p>Browse and search the catalog report locally in your browser.</p>
+  </header>
+  <main>
+    <section class="panel" aria-label="Catalog controls">
+      <div class="controls">
+        <div>
+          <label for="file">Choose a Markdown catalog (optional)</label>
+          <input id="file" type="file" accept=".md,text/markdown,text/plain">
+        </div>
+        <div>
+          <label for="search">Search the full catalog</label>
+          <input id="search" type="search" placeholder="Name, description, language, category, license..." disabled>
+        </div>
+        <div>
+          <label for="page-size">Rows per page</label>
+          <select id="page-size" disabled>
+            <option>25</option><option selected>50</option><option>100</option>
+          </select>
+        </div>
+      </div>
+      <p class="hint">Launch <code>open_huggingface_datasets_viewer.bat</code> to load the default catalog at <code>C:\Users\dande\Pytorch\huggingface-datasets-summary.md</code> automatically. The file picker is available if you want to load a different report. Data stays on this device.</p>
+      <progress id="progress" value="0" max="1" hidden></progress>
+      <p id="status" role="status" aria-live="polite">Choose the Markdown file to begin.</p>
+    </section>
+
+    <section class="panel table-panel" aria-label="Dataset results">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>Dataset</th><th>Summary</th><th>Declared size category</th>
+              <th>Repository size</th><th>Downloads</th><th>Likes</th><th>Task categories</th>
+              <th>Languages</th><th>License</th><th>Gated</th><th>Updated</th>
+            </tr>
+          </thead>
+          <tbody id="results"><tr><td class="empty" colspan="12">Load the Markdown catalog to view datasets.</td></tr></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span id="result-count">No catalog loaded</span>
+        <div class="pager-controls">
+          <button id="previous" type="button" disabled>Previous</button>
+          <span id="page-label">Page 0 of 0</span>
+          <button id="next" type="button" disabled>Next</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script>
+    "use strict";
+    (() => {
+      const DB_NAME = "hf-datasets-catalog-viewer";
+      const DB_VERSION = 1;
+      const ROWS_PER_PAGE_DEFAULT = 50;
+      const input = document.getElementById("file");
+      const search = document.getElementById("search");
+      const pageSize = document.getElementById("page-size");
+      const status = document.getElementById("status");
+      const progress = document.getElementById("progress");
+      const results = document.getElementById("results");
+      const resultCount = document.getElementById("result-count");
+      const pageLabel = document.getElementById("page-label");
+      const previous = document.getElementById("previous");
+      const next = document.getElementById("next");
+      let db;
+      let catalogCount = 0;
+      let matchCount = null;
+      let page = 0;
+      let scanTimer;
+
+      function openDatabase() {
+        return new Promise((resolve, reject) => {
+          const request = indexedDB.open(DB_NAME, DB_VERSION);
+          request.onupgradeneeded = () => {
+            const database = request.result;
+            if (!database.objectStoreNames.contains("rows")) {
+              database.createObjectStore("rows", { keyPath: "number" });
+            }
+            if (!database.objectStoreNames.contains("matches")) {
+              database.createObjectStore("matches", { keyPath: "position" });
+            }
+          };
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      }
+
+      function splitCells(line) {
+        const cells = [];
+        let value = "";
+        let escaped = false;
+        for (let i = 0; i < line.length; i++) {
+          const char = line[i];
+          if (escaped) {
+            value += char;
+            escaped = false;
+          } else if (char === "\\") {
+            escaped = true;
+          } else if (char === "|") {
+            cells.push(value.trim());
+            value = "";
+          } else {
+            value += char;
+          }
+        }
+        if (value.trim()) cells.push(value.trim());
+        if (cells[0] === "") cells.shift();
+        if (cells[cells.length - 1] === "") cells.pop();
+        return cells;
+      }
+
+      function decodeEntities(text) {
+        const element = document.createElement("textarea");
+        element.innerHTML = text;
+        return element.value;
+      }
+
+      function parseRow(line) {
+        const cells = splitCells(line);
+        if (cells.length < 12) return null;
+        const link = cells[1].match(/^\[([^\]]*)\]\((https?:\/\/[^)]+)\)$/);
+        const values = cells.map(decodeEntities);
+        return {
+          number: Number(values[0].replace(/,/g, "")),
+          dataset: link ? decodeEntities(link[1]) : values[1],
+          url: link ? link[2] : "",
+          summary: values[2],
+          sizeCategory: values[3],
+          repositorySize: values[4],
+          downloads: values[5],
+          likes: values[6],
+          tasks: values[7],
+          languages: values[8],
+          license: values[9],
+          gated: values[10],
+          updated: values[11]
+        };
+      }
+
+      function clearStores() {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(["rows", "matches"], "readwrite");
+          tx.objectStore("rows").clear();
+          tx.objectStore("matches").clear();
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error || new Error("Could not clear the local catalog."));
+        });
+      }
+
+      async function importMarkdown(file) {
+        input.disabled = true;
+        search.disabled = true;
+        pageSize.disabled = true;
+        progress.hidden = false;
+        progress.value = 0;
+        status.textContent = `Preparing to import ${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)...`;
+        catalogCount = 0;
+        matchCount = null;
+        page = 0;
+        try {
+          await clearStores();
+          const reader = file.stream().getReader();
+          const decoder = new TextDecoder();
+          let remainder = "";
+          let batch = [];
+          let bytesRead = 0;
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            bytesRead += value.byteLength;
+            remainder += decoder.decode(value, { stream: true });
+            const lines = remainder.split(/\r?\n/);
+            remainder = lines.pop() || "";
+
+            for (const line of lines) {
+              if (!line.startsWith("|") || /^\|[\s:-]+\|?$/.test(line)) continue;
+              const row = parseRow(line);
+              if (row && Number.isFinite(row.number)) batch.push(row);
+              if (batch.length >= 500) {
+                await saveBatch(batch);
+                batch = [];
+              }
+            }
+            progress.value = Math.min(bytesRead / file.size, 1);
+            status.textContent = `Importing locally... ${(bytesRead / 1024 / 1024).toFixed(0)} MB of ${(file.size / 1024 / 1024).toFixed(0)} MB read; ${catalogCount.toLocaleString()} datasets indexed.`;
+          }
+          remainder += decoder.decode();
+          if (remainder.startsWith("|")) {
+            const row = parseRow(remainder);
+            if (row && Number.isFinite(row.number)) batch.push(row);
+          }
+          if (batch.length) await saveBatch(batch);
+          matchCount = null;
+          page = 0;
+          search.disabled = false;
+          pageSize.disabled = false;
+          status.textContent = `Imported ${catalogCount.toLocaleString()} datasets. Data is stored in this browser on this device.`;
+          await renderPage();
+        } catch (error) {
+          status.textContent = `Import failed: ${error.message || error}. Try another browser or check the Markdown file.`;
+          console.error(error);
+        } finally {
+          input.disabled = false;
+          progress.hidden = true;
+        }
+      }
+
+      function saveBatch(batch) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction("rows", "readwrite");
+          const store = tx.objectStore("rows");
+          for (const row of batch) store.put(row);
+          tx.oncomplete = () => {
+            catalogCount += batch.length;
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error || new Error("Could not save an indexed batch."));
+        });
+      }
+
+      function cell(text) {
+        const td = document.createElement("td");
+        td.textContent = text || "-";
+        return td;
+      }
+
+      function renderRow(row) {
+        const tr = document.createElement("tr");
+        tr.append(cell(row.number.toLocaleString()));
+        const name = document.createElement("td");
+        if (row.url) {
+          const anchor = document.createElement("a");
+          anchor.href = row.url;
+          anchor.target = "_blank";
+          anchor.rel = "noopener noreferrer";
+          anchor.textContent = row.dataset;
+          name.append(anchor);
+        } else {
+          name.textContent = row.dataset;
+        }
+        tr.append(name);
+        tr.append(cell(row.summary));
+        tr.append(cell(row.sizeCategory));
+        tr.append(cell(row.repositorySize));
+        tr.append(cell(row.downloads));
+        tr.append(cell(row.likes));
+        tr.append(cell(row.tasks));
+        tr.append(cell(row.languages));
+        tr.append(cell(row.license));
+        tr.append(cell(row.gated));
+        tr.append(cell(row.updated));
+        return tr;
+      }
+
+      function getRows(start, count) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction("rows", "readonly");
+          const request = tx.objectStore("rows").getAll(IDBKeyRange.lowerBound(start), count);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      }
+
+      function getSearchRows(start, count) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(["matches", "rows"], "readonly");
+          const matches = tx.objectStore("matches");
+          const rows = tx.objectStore("rows");
+          const request = matches.getAll(IDBKeyRange.bound(start, start + count - 1));
+          request.onsuccess = () => {
+            const ids = request.result.map(match => match.rowNumber);
+            const found = new Array(ids.length);
+            if (!ids.length) {
+              resolve(found);
+              return;
+            }
+            let remaining = ids.length;
+            ids.forEach((id, index) => {
+              const rowRequest = rows.get(id);
+              rowRequest.onsuccess = () => {
+                found[index] = rowRequest.result;
+                if (--remaining === 0) resolve(found);
+              };
+              rowRequest.onerror = () => reject(rowRequest.error);
+            });
+          };
+          request.onerror = () => reject(request.error);
+        });
+      }
+
+      function renderPage() {
+        return (async () => {
+          if (!catalogCount) return;
+          const size = Number(pageSize.value) || ROWS_PER_PAGE_DEFAULT;
+          const count = matchCount === null ? catalogCount : matchCount;
+          const totalPages = Math.ceil(count / size);
+          page = Math.max(0, Math.min(page, totalPages - 1));
+          const start = page * size;
+          const rows = matchCount === null
+            ? await getRows(start + 1, size)
+            : await getSearchRows(start + 1, size);
+          const fragment = document.createDocumentFragment();
+          for (const row of rows) if (row) fragment.append(renderRow(row));
+          results.replaceChildren(fragment);
+          if (!rows.length) {
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = 12;
+            td.className = "empty";
+            td.textContent = "No matching datasets.";
+            tr.append(td);
+            results.append(tr);
+          }
+          resultCount.textContent = matchCount === null
+            ? `${catalogCount.toLocaleString()} datasets`
+            : `${matchCount.toLocaleString()} matching datasets`;
+          pageLabel.textContent = `Page ${totalPages ? page + 1 : 0} of ${totalPages}`;
+          previous.disabled = page <= 0;
+          next.disabled = page + 1 >= totalPages;
+        })().catch(error => {
+          status.textContent = `Could not display this page: ${error.message || error}`;
+          console.error(error);
+        });
+      }
+
+      function searchCatalog(query) {
+        const term = query.trim().toLocaleLowerCase();
+        clearTimeout(scanTimer);
+        if (!term) {
+          matchCount = null;
+          page = 0;
+          status.textContent = `Showing all ${catalogCount.toLocaleString()} datasets.`;
+          renderPage();
+          return;
+        }
+        status.textContent = "Searching the full catalog locally...";
+        previous.disabled = true;
+        next.disabled = true;
+        const tx = db.transaction(["rows", "matches"], "readwrite");
+        const rows = tx.objectStore("rows");
+        const matches = tx.objectStore("matches");
+        matches.clear();
+        let found = 0;
+        let scanned = 0;
+        const cursorRequest = rows.openCursor();
+        cursorRequest.onsuccess = () => {
+          const cursor = cursorRequest.result;
+          if (!cursor) return;
+          const row = cursor.value;
+          const text = [
+            row.dataset, row.summary, row.sizeCategory, row.repositorySize,
+            row.downloads, row.likes, row.tasks, row.languages, row.license,
+            row.gated, row.updated
+          ].join(" ").toLocaleLowerCase();
+          if (text.includes(term)) {
+            matches.put({ position: ++found, rowNumber: row.number });
+          }
+          scanned++;
+          if (scanned % 50000 === 0) {
+            clearTimeout(scanTimer);
+            scanTimer = setTimeout(() => {
+              status.textContent = `Searching... ${scanned.toLocaleString()} of ${catalogCount.toLocaleString()} datasets checked; ${found.toLocaleString()} matches.`;
+            }, 0);
+          }
+          cursor.continue();
+        };
+        cursorRequest.onerror = () => {
+          status.textContent = `Search failed: ${cursorRequest.error}`;
+        };
+        tx.oncomplete = () => {
+          matchCount = found;
+          page = 0;
+          status.textContent = `Search complete: ${found.toLocaleString()} matches among ${catalogCount.toLocaleString()} datasets.`;
+          renderPage();
+        };
+        tx.onerror = () => {
+          status.textContent = `Search failed: ${tx.error || "IndexedDB error"}`;
+        };
+      }
+
+      input.addEventListener("change", async () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        try {
+          db = await openDatabase();
+          await importMarkdown(file);
+        } catch (error) {
+          status.textContent = `Could not open browser storage: ${error.message || error}`;
+          console.error(error);
+        }
+      });
+      async function loadDefaultCatalog() {
+        if (location.protocol !== "http:" ||
+            !["127.0.0.1", "localhost", "[::1]"].includes(location.hostname)) {
+          status.textContent = "Run open_huggingface_datasets_viewer.bat to load the default catalog automatically, or choose the Markdown file above.";
+          return;
+        }
+        try {
+          db = await openDatabase();
+          status.textContent = "Loading the default Markdown catalog...";
+          const response = await fetch("/catalog");
+          if (!response.ok) throw new Error(`Catalog server returned HTTP ${response.status}`);
+          const size = Number(response.headers.get("Content-Length")) || 0;
+          await importMarkdown({
+            name: "huggingface-datasets-summary.md",
+            size,
+            stream: () => response.body
+          });
+        } catch (error) {
+          status.textContent = `Could not load the default catalog: ${error.message || error}. Check that the Markdown file exists.`;
+          console.error(error);
+        }
+      }
+      search.addEventListener("input", () => {
+        clearTimeout(scanTimer);
+        scanTimer = setTimeout(() => searchCatalog(search.value), 350);
+      });
+      pageSize.addEventListener("change", () => {
+        page = 0;
+        renderPage();
+      });
+      previous.addEventListener("click", () => { page--; renderPage(); });
+      next.addEventListener("click", () => { page++; renderPage(); });
+      loadDefaultCatalog();
+    })();
+  </script>
+</body>
+</html>
