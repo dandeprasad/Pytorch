@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TeluguLLM OCR review</title>
+  <style>
+    :root { color-scheme: light; font-family: "Segoe UI", "Nirmala UI", sans-serif; color: #17243b; background: #f2f5fa; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { background: #102748; color: white; padding: 14px 20px; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    header p { margin: 0; font-size: 13px; color: #d7e3f6; }
+    .notice { padding: 9px 20px; background: #fff3cc; font-size: 13px; border-bottom: 1px solid #ecdca2; }
+    main { display: grid; grid-template-columns: 330px minmax(0, 1fr); height: calc(100vh - 106px); min-height: 500px; }
+    aside { padding: 14px; border-right: 1px solid #d5deeb; background: white; overflow: auto; }
+    input, select, textarea, button { font: inherit; }
+    input, select, textarea { border: 1px solid #b9c9dc; border-radius: 6px; padding: 8px; background: white; color: #17243b; }
+    aside input, aside select { width: 100%; margin-bottom: 8px; }
+    button { border: 1px solid #b7c8de; background: white; color: #173c70; border-radius: 6px; padding: 8px 11px; cursor: pointer; }
+    button:hover { background: #edf4ff; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .primary { background: #1654a3; color: white; border-color: #1654a3; }
+    .primary:hover { background: #103f7c; }
+    #count, .muted { color: #52657e; font-size: 13px; }
+    #list { display: grid; gap: 5px; margin-top: 10px; }
+    .item { text-align: left; width: 100%; display: block; overflow-wrap: anywhere; }
+    .item.selected { border-color: #2867b2; background: #eaf3ff; }
+    .item small { display: block; color: #52657e; margin-top: 4px; }
+    article { overflow: auto; padding: 16px; }
+    #empty { padding: 40px; text-align: center; color: #52657e; }
+    h2 { margin: 0 0 5px; font-size: 20px; overflow-wrap: anywhere; }
+    .path { font-size: 12px; color: #52657e; overflow-wrap: anywhere; margin: 6px 0; }
+    .alert { padding: 9px 11px; border-radius: 6px; background: #fff0da; color: #673b00; margin: 8px 0; font-size: 13px; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+    #pageNumber { width: 82px; }
+    .panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+    .panel { min-width: 0; border: 1px solid #d5deeb; background: white; border-radius: 8px; overflow: hidden; }
+    .panel h3 { margin: 0; padding: 10px 12px; background: #eaf0f8; font-size: 14px; }
+    .image-content { height: 58vh; min-height: 420px; overflow: auto; background: #e3e9f1; }
+    #pageImage { display: block; width: 100%; height: auto; }
+    .text-content { height: 58vh; min-height: 420px; overflow: auto; padding: 12px; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 15px/1.65 "Nirmala UI", "Segoe UI", sans-serif; margin: 0 0 15px; }
+    h4 { margin: 0 0 8px; font-size: 13px; color: #52657e; }
+    .review { margin-top: 12px; padding: 14px; background: white; border: 1px solid #d5deeb; border-radius: 8px; }
+    .review h3 { margin: 0 0 8px; font-size: 16px; }
+    .review textarea { width: 100%; min-height: 65px; resize: vertical; }
+    .review-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    #message { padding: 8px 0; font-size: 13px; }
+    .error { color: #ad1c25; }
+    @media (max-width: 900px) { main { display: block; height: auto; } aside { max-height: 350px; } .panels { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>OCR review</h1>
+    <p>Ebooks &amp; collection tracker · document-level decisions · stored locally</p>
+  </header>
+  <div class="notice"><strong>Review only.</strong> An OCR decision does not approve copyright, privacy, dataset quality, or training use. Source PDFs are not re-hashed, and decisions do not automatically detect later OCR changes.</div>
+  <main>
+    <aside>
+      <label for="search">Find a document</label>
+      <input id="search" type="search" placeholder="Title, collection, or filename">
+      <label for="kind">Collection</label>
+      <select id="kind"><option value="">All collections</option><option>Ebooks</option><option>Collection tracker</option></select>
+      <label for="filter">Review status</label>
+      <select id="filter"><option value="">All statuses</option><option value="unreviewed">Not reviewed</option><option value="acceptable">OCR acceptable</option><option value="needs_correction">Needs correction</option><option value="rejected">Reject OCR</option></select>
+      <div id="count">Loading documents…</div>
+      <div id="list"></div>
+      <button id="more" type="button" hidden>Show more documents</button>
+    </aside>
+    <article>
+      <div id="empty">Select a document to compare its original PDF and extracted text.</div>
+      <section id="viewer" hidden>
+        <h2 id="title"></h2>
+        <div id="meta" class="muted"></div>
+        <div id="path" class="path"></div>
+        <div id="warning" class="alert" hidden></div>
+        <div class="toolbar">
+          <button id="prev" type="button" disabled>← Previous</button>
+          <label for="pageNumber">Page</label>
+          <input id="pageNumber" type="number" min="1" value="1" disabled>
+          <span id="pageTotal" class="muted"></span>
+          <button id="go" type="button" disabled>Go</button>
+          <button id="next" type="button" disabled>Next →</button>
+          <strong id="pageStatus" class="muted"></strong>
+        </div>
+        <div class="panels">
+          <div class="panel"><h3>Original PDF page · <a id="pdfLink" target="_blank" rel="noopener">Open full PDF</a></h3><div class="image-content"><img id="pageImage" alt="Original PDF page"></div></div>
+          <div class="panel">
+            <h3>Recorded text</h3>
+            <div class="text-content"><h4 id="ocrLabel">OCR text</h4><pre id="ocr"></pre><div id="nativeBlock" hidden><h4>Original PDF's native text</h4><pre id="native"></pre></div></div>
+          </div>
+        </div>
+        <div class="review">
+          <h3>Document decision</h3>
+          <div id="reviewState" class="muted"></div>
+          <label for="note">Notes (optional)</label>
+          <textarea id="note" maxlength="10000" placeholder="Quality issues, pages to revisit, or other observations"></textarea>
+          <div class="review-actions">
+            <button type="button" class="primary" data-decision="acceptable" disabled>OCR acceptable</button>
+            <button type="button" data-decision="needs_correction" disabled>Needs correction</button>
+            <button type="button" data-decision="rejected" disabled>Reject OCR</button>
+          </div>
+          <div id="message" role="status"></div>
+        </div>
+      </section>
+    </article>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    let documents = [], selected = null, details = null, token = "", dirty = false, saving = false, shown = 100, selectionVersion = 0, pageVersion = 0;
+    const labels = {acceptable: "OCR acceptable", needs_correction: "Needs correction", rejected: "Rejected", unreviewed: "Not reviewed"};
+
+    async function request(url, options) {
+      const response = await fetch(url, options);
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || `Request failed (${response.status})`);
+      return result;
+    }
+
+    function renderList() {
+      const query = $("search").value.trim().toLocaleLowerCase();
+      const filtered = documents.filter(d =>
+        (!query || `${d.title} ${d.collection}`.toLocaleLowerCase().includes(query)) &&
+        (!$("kind").value || d.kind === $("kind").value) &&
+        (!$("filter").value || (d.review?.decision || "unreviewed") === $("filter").value));
+      const reviewed = documents.filter(d => d.review).length;
+      $("count").textContent = `${filtered.length} matching · ${reviewed} of ${documents.length} reviewed`;
+      $("list").replaceChildren();
+      for (const doc of filtered.slice(0, shown)) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "item" + (selected?.id === doc.id ? " selected" : "");
+        const name = document.createElement("span");
+        name.textContent = doc.title;
+        const meta = document.createElement("small");
+        meta.textContent = `${doc.kind} · ${doc.collection} · ${labels[doc.review?.decision || "unreviewed"]}`;
+        button.append(name, meta);
+        button.addEventListener("click", () => selectDocument(doc));
+        $("list").append(button);
+      }
+      $("more").hidden = filtered.length <= shown;
+      $("more").textContent = `Show more (${Math.min(shown, filtered.length)} of ${filtered.length} shown)`;
+    }
+
+    function reviewLabel(doc) {
+      return doc.review ? `${labels[doc.review.decision]} · saved ${doc.review.updated_at}` : "Not reviewed";
+    }
+
+    async function selectDocument(doc) {
+      if (dirty && !confirm("Discard the unsaved note?")) return;
+      dirty = false;
+      selected = doc;
+      details = null;
+      for (const id of ["prev", "next", "pageNumber", "go"]) $(id).disabled = true;
+      document.querySelectorAll("[data-decision]").forEach(button => { button.disabled = true; });
+      const version = ++selectionVersion;
+      $("empty").hidden = true;
+      $("viewer").hidden = false;
+      $("title").textContent = doc.title;
+      $("meta").textContent = `${doc.kind} · ${doc.collection} · Loading…`;
+      $("path").textContent = "";
+      $("warning").hidden = true;
+      $("reviewState").textContent = reviewLabel(doc);
+      $("note").value = doc.review?.note || "";
+      $("message").textContent = "";
+      $("pageImage").removeAttribute("src");
+      $("pdfLink").removeAttribute("href");
+      $("ocr").textContent = "Loading…";
+      $("nativeBlock").hidden = true;
+      renderList();
+      try {
+        const result = await request(`/api/document?id=${encodeURIComponent(doc.id)}`);
+        if (version !== selectionVersion) return;
+        details = result;
+        $("pageNumber").disabled = false;
+        $("go").disabled = false;
+        document.querySelectorAll("[data-decision]").forEach(button => { button.disabled = saving; });
+        $("meta").textContent = `${doc.kind} · ${doc.collection} · ${result.available_pages} of ${result.expected_pages ?? "unknown"} pages recorded · ${result.failed_pages} page errors`;
+        $("path").textContent = `Source: ${result.source_file} · Recorded SHA-256: ${result.sha256}`;
+        const warnings = [];
+        if (!result.source_exists) warnings.push("Original PDF not found at the mapped location.");
+        if (result.expected_pages == null || result.available_pages !== result.expected_pages) warnings.push("This document has missing or unconfirmed pages.");
+        if (result.failed_pages) warnings.push(`${result.failed_pages} page(s) have processing errors.`);
+        if (result.source_status && result.source_status !== "complete") warnings.push(`Source processing status: ${result.source_status}${result.source_error ? " — " + result.source_error : ""}`);
+        $("warning").textContent = warnings.join(" ");
+        $("warning").hidden = warnings.length === 0;
+        $("pageNumber").max = result.expected_pages || Math.max(1, ...result.pages.map(p => p.page_number));
+        $("pageTotal").textContent = `of ${result.expected_pages ?? "unknown"}`;
+        await showPage(1);
+      } catch (error) {
+        if (version === selectionVersion) showError(error);
+      }
+    }
+
+    function showError(error) {
+      $("message").textContent = error.message;
+      $("message").className = "error";
+    }
+
+    async function showPage(number) {
+      if (!selected || !details) return;
+      const max = Number($("pageNumber").max);
+      if (!Number.isInteger(number) || number < 1 || number > max) {
+        showError(new Error(`Enter a page number between 1 and ${max}.`));
+        return;
+      }
+      const version = ++pageVersion;
+      const id = selected.id;
+      $("pageNumber").value = number;
+      $("prev").disabled = number === 1;
+      $("next").disabled = number === max;
+      $("pageStatus").textContent = "Loading…";
+      $("ocr").textContent = "";
+      $("nativeBlock").hidden = true;
+      $("message").textContent = "";
+      if (details.source_exists) {
+        $("pageImage").src = `/api/page-image?id=${encodeURIComponent(id)}&number=${number}`;
+        $("pdfLink").href = `/pdf?id=${encodeURIComponent(id)}#page=${number}`;
+      } else {
+        $("pageImage").removeAttribute("src");
+        $("pdfLink").removeAttribute("href");
+      }
+      try {
+        const page = await request(`/api/page?id=${encodeURIComponent(id)}&number=${number}`);
+        if (version !== pageVersion || selected?.id !== id) return;
+        $("pageStatus").textContent = `Page status: ${page.status}`;
+        $("ocrLabel").textContent = page.status === "native_text" ? "Native PDF text (OCR not run)" : "OCR text";
+        $("ocr").textContent = page.error ? `Error: ${page.error}` : (page.text ?? page.ocr_text ?? page.native_text ?? "(No text recorded)");
+        if (page.ocr_text != null && page.native_text) {
+          $("native").textContent = page.native_text;
+          $("nativeBlock").hidden = false;
+        }
+      } catch (error) {
+        if (version === pageVersion) showError(error);
+      }
+    }
+
+    async function saveDecision(decision) {
+      if (!selected || !details || saving) return;
+      if ((details.failed_pages || details.expected_pages == null || details.available_pages !== details.expected_pages || !details.source_exists || (details.source_status && details.source_status !== "complete")) &&
+          !confirm("This document has missing pages, errors, or an unavailable source. Save this document-level decision anyway?")) return;
+      const doc = selected;
+      const note = $("note").value;
+      saving = true;
+      document.querySelectorAll("[data-decision]").forEach(button => { button.disabled = true; });
+      try {
+        const result = await request("/api/review", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-Review-Token": token},
+          body: JSON.stringify({id: doc.id, decision, note})
+        });
+        doc.review = {decision, note, updated_at: result.updated_at};
+        if (selected?.id === doc.id) {
+          dirty = $("note").value !== note;
+          $("reviewState").textContent = reviewLabel(doc);
+          $("message").textContent = "Decision saved. This does not grant training rights.";
+          $("message").className = "";
+        }
+        renderList();
+      } catch (error) { showError(error); }
+      finally {
+        saving = false;
+        document.querySelectorAll("[data-decision]").forEach(button => { button.disabled = !details; });
+      }
+    }
+
+    for (const id of ["search", "kind", "filter"]) $(id).addEventListener("input", () => { shown = 100; renderList(); });
+    $("more").addEventListener("click", () => { shown += 100; renderList(); });
+    $("note").addEventListener("input", () => { dirty = true; });
+    $("pageImage").addEventListener("error", () => showError(new Error("Could not render the original PDF page. Open the full PDF or check the source file.")));
+    $("prev").addEventListener("click", () => showPage(Number($("pageNumber").value) - 1));
+    $("next").addEventListener("click", () => showPage(Number($("pageNumber").value) + 1));
+    $("go").addEventListener("click", () => showPage(Number($("pageNumber").value)));
+    $("pageNumber").addEventListener("keydown", event => { if (event.key === "Enter") showPage(Number(event.target.value)); });
+    document.querySelectorAll("[data-decision]").forEach(button => button.addEventListener("click", () => saveDecision(button.dataset.decision)));
+    window.addEventListener("beforeunload", event => { if (dirty) { event.preventDefault(); event.returnValue = ""; } });
+    request("/api/documents").then(result => { documents = result.documents; token = result.token; renderList(); })
+      .catch(error => { $("count").textContent = `Could not load documents. Start open_ocr_review.bat and use the local browser page. ${error.message}`; $("count").className = "error"; });
+  </script>
+</body>
+</html>

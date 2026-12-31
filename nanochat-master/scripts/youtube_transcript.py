@@ -18,7 +18,7 @@ from youtube_transcript_api import (
 )
 
 
-DEFAULT_VIDEO_URL = "https://www.youtube.com/watch?v=7u3RtUpeJcU&pp=0gcJCbIIAYcqIYzv"
+DEFAULT_VIDEO_URL = "https://www.youtube.com/watch?v=FFtPSPByBmk"
 DEFAULT_OUTPUT_PATH = (
     Path(__file__).resolve().parent.parent / "transcripts" / "youtube_transcript.txt"
 )

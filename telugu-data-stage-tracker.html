@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Telugu Data Stage Tracker</title>
+  <style>
+    :root { color-scheme: light; --ink:#17243a; --muted:#52647a; --line:#dbe4ec; --accent:#176e72; --bg:#f2f6f7; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); background:var(--bg); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    header { color:white; background:linear-gradient(120deg,#123b50,#176e72); padding:2rem max(1rem,calc((100vw - 1200px)/2)); }
+    h1 { margin:0 0 .25rem; font-size:clamp(1.7rem,4vw,2.4rem); }
+    header p { margin:.25rem 0; color:#dceeee; max-width:860px; }
+    main { max-width:1240px; margin:auto; padding:1rem 1rem 3rem; }
+    .panel { background:white; border:1px solid var(--line); border-radius:12px; padding:1rem 1.15rem; margin-bottom:1rem; box-shadow:0 2px 12px #163b4b0a; }
+    .warning { background:#fff8e9; border-color:#eed6a6; }
+    .warning strong { color:#855914; }
+    h2 { font-size:1.13rem; margin:0 0 .5rem; }
+    h3 { font-size:1rem; margin:0; }
+    p { margin:.4rem 0; }
+    .muted, small { color:var(--muted); }
+    .controls { display:flex; flex-wrap:wrap; gap:.7rem; align-items:end; }
+    label { display:grid; gap:.3rem; font-weight:600; }
+    select, input, textarea, button { font:inherit; }
+    select, textarea, input[type=file] { border:1px solid #b9c9d1; border-radius:6px; background:white; padding:.48rem; }
+    select { max-width:100%; }
+    button { border:1px solid #176e72; color:#125c60; background:white; border-radius:6px; padding:.52rem .75rem; cursor:pointer; font-weight:650; }
+    button:hover { background:#e9f6f5; }
+    button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible { outline:3px solid #78bfc0; outline-offset:2px; }
+    #scope { width:min(100%,440px); }
+    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr)); gap:.8rem; }
+    .card { border:1px solid var(--line); border-radius:9px; padding:.85rem; background:#fbfdfd; }
+    .card-head { display:flex; justify-content:space-between; align-items:start; gap:.5rem; }
+    .badge { display:inline-block; font-size:.78rem; font-weight:700; padding:.16rem .5rem; border-radius:999px; background:#e9eff3; color:#354b5c; white-space:nowrap; }
+    .badge.done { background:#e2f4e9; color:#205c3c; }
+    .badge.override, .badge.blocked { background:#fff0df; color:#854c10; }
+    .baseline { min-height:2.7rem; margin:.5rem 0; color:var(--muted); font-size:.88rem; }
+    .card label { font-size:.88rem; margin-top:.5rem; }
+    .card select, .card textarea { width:100%; font-weight:400; }
+    textarea { min-height:4rem; resize:vertical; }
+    .card button { margin-top:.6rem; }
+    .card-status { min-height:1.3em; font-size:.82rem; }
+    #message { min-height:1.5em; font-weight:600; }
+    .error { color:#a12525; }
+    .ok { color:#176342; }
+    .history-list { padding-left:1.3rem; max-height:330px; overflow:auto; }
+    .history-list li { margin:.45rem 0; overflow-wrap:anywhere; }
+    code { overflow-wrap:anywhere; }
+    a { color:#12676c; }
+    header a { color:#d7ffff; }
+    @media(max-width:600px) { header { padding:1.4rem 1rem; } .controls label, .controls select, .controls input { width:100%; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Telugu Data Stage Tracker</h1>
+    <p>Track each preparation stage by source, preserve decisions, and return to unresolved overrides later.</p>
+    <p><a href="telugu-training-data-guide.html">Back to the data guide</a></p>
+  </header>
+  <main>
+    <section class="panel warning">
+      <strong>Snapshot, not an automatic readiness check.</strong>
+      <p>The baseline below was checked on 24 December 2026. Clean data, splits, and tokenizer folders were empty. Updating a status does not create data or grant usage rights. Overrides remain visibly unresolved until you record a later decision.</p>
+    </section>
+    <section class="panel">
+      <h2>Choose what to track</h2>
+      <div class="controls">
+        <label for="scope">Workspace or source
+          <select id="scope"></select>
+        </label>
+        <label for="registry-file">Refresh source list from registry
+          <input id="registry-file" type="file" accept=".json,application/json">
+        </label>
+      </div>
+      <p class="muted" id="snapshot-info"></p>
+      <p class="muted" id="source-info"></p>
+    </section>
+    <section class="panel">
+      <h2>Stage status</h2>
+      <p class="muted">Each card shows the observed baseline separately from your saved decision. Choose <b>Override / unresolved</b> and give a reason to defer a blocker. To resolve one later, save a new status and note.</p>
+      <div class="cards" id="cards"></div>
+    </section>
+    <section class="panel">
+      <h2>Unresolved overrides</h2>
+      <p class="muted">Across the workspace and all sources. Open an item and save a later decision when it is resolved.</p>
+      <div id="overrides"></div>
+    </section>
+    <section class="panel">
+      <h2>Connect a tracker file</h2>
+      <p>Connect or create <code>E:\TeluguLLM\manifests\stage-tracker-state.json</code> using the browser's file picker. Each saved decision then updates both this browser and that file. On a later visit, use Reconnect if the browser asks for permission again.</p>
+      <div class="controls">
+        <button id="create-file" type="button">Create tracker file</button>
+        <button id="open-file" type="button">Connect existing file</button>
+        <button id="reconnect-file" type="button">Reconnect saved file</button>
+      </div>
+      <p id="sync-status" role="status" aria-live="polite">Checking for a connected file...</p>
+      <p class="muted">If the file changes elsewhere, saving stops until you reconnect and resolve the difference. Linking or saving does not modify the source registry.</p>
+    </section>
+    <section class="panel">
+      <h2>Backup and restore</h2>
+      <p>The connected file is your persistent copy. You can also export another backup or restore a backup into both locations.</p>
+      <div class="controls">
+        <button id="export" type="button">Export tracker backup</button>
+        <label for="import-file">Restore tracker backup
+          <input id="import-file" type="file" accept=".json,application/json">
+        </label>
+      </div>
+      <p id="message" role="status" aria-live="polite"></p>
+    </section>
+    <section class="panel">
+      <h2>Decision history</h2>
+      <p class="muted">Newest first. Earlier override reasons remain in the history after resolution.</p>
+      <ol class="history-list" id="history"></ol>
+    </section>
+  </main>
+  <script>
+    "use strict";
+    (() => {
+      const STORAGE_KEY = "telugu-data-stage-tracker-v1";
+      const HANDLE_DB = "telugu-stage-tracker-handles-v1";
+      const SNAPSHOT_DATE = "24 December 2026";
+      const initialSources = [
+        ["huggingface-datasets","Hugging Face Telugu datasets","needs-review","pending",""],
+        ["telugu-ebooks","Telugu ebooks","needs-review","pending",""],
+        ["ramayana-chaganti","Ramayana Chaganti audio","blocked","pending",""],
+        ["ndl-resources","NDL resources","permission-required","pending",""],
+        ["ndli-telugu","NDLI Telugu (empty location)","unknown","pending",""],
+        ["transcripts","Transcripts","needs-review","pending",""],
+        ["kaggle","Kaggle archive","needs-review","pending",""],
+        ["ai4bharat-samanantar","Samanantar","approved","ready","CC-BY-NC-4.0"],
+        ["ai4bharat-indiccorpv2","IndicCorpV2","approved","ready","CC0-1.0"],
+        ["kaggle-telugu-books","Kaggle Telugu Books","blocked","ready","unknown"],
+        ["transcript-arun","Arun transcripts","blocked","ready",""],
+        ["transcript-ytb","YouTube transcripts","blocked","ready",""],
+        ["ai4bharat-sangraha-synthetic-telugu","Sangraha synthetic Telugu","approved","ready","CC-BY-4.0"],
+        ["google-dakshina","Dakshina Telugu","approved","ready","CC-BY-SA-4.0"],
+        ["akash-telugu-songs","Telugu songs","needs-review","ready","underlying rights unknown"],
+        ["jayasuryajsk-telugu-eng","Telugu-English instructions","needs-review","ready","unknown"],
+        ["indic-benchmark-telugu-arc","Telugu ARC evaluation","needs-review","ready","unknown"],
+        ["eswardivi-indiccorp-duplicate","IndicCorp duplicate","approved-duplicate-of-indiccorpv2","ready","verify wrapper"],
+        ["arpit-tiwari-syspin-tts","Syspin Telugu TTS","needs-review","pending","unknown"],
+        ["gksriharsha-chitralekha","Chitralekha","needs-review","pending","unknown"],
+        ["internet-archive-public-licensed","Internet Archive public-licensed subset","approved","ready","CC0 or Public Domain Mark"],
+        ["telugu-wikisource","Telugu Wikisource","approved","ready","PD India / PD-old / CC-Zero"],
+        ["telugu-history-public-domain","Telugu History passages","approved","ready","CC0 compilation"],
+        ["project-gutenberg-telugu","Project Gutenberg","approved","ready","US public domain"],
+        ["internet-archive-telugu","Internet Archive collection","mixed-item-review","pending","item-level"],
+        ["telugu-history-library","Telugu History Library (same passages)","approved","ready","CC0 compilation"],
+        ["bharatavani-telugu","Bharatavani textbooks","needs-review","pending",""],
+        ["wikimedia-telugu-wikisource-pdf","Wikimedia Commons books","needs-item-review","pending","item-level"],
+        ["ndl-telugu","NDLI Telugu resources","permission-required","pending","item-level"],
+        ["koumudi-library","Koumudi Library","needs-item-review","pending","item-level"]
+      ].map(([source_id,source_name,rights_status,processing_status,license_name]) =>
+        ({source_id,source_name,rights_status,processing_status,license_name}));
+      const stages = [
+        ["inventory","1. Inventory & provenance"],
+        ["rights","2. Rights & permitted use"],
+        ["extract","3. Extract & inspect"],
+        ["clean","4. Clean & quality review"],
+        ["split","5. Deduplicate & split"],
+        ["tokenizer","6. Tokenizer"],
+        ["posttrain","7. Post-training datasets"],
+        ["evaluation","8. Evaluation & leakage"],
+        ["readiness","9. Training readiness"]
+      ];
+      const stageNames = Object.fromEntries(stages);
+      const statuses = {
+        baseline:"Use observed baseline", pending:"Pending", "in-progress":"In progress",
+        done:"Completed (user reported)", blocked:"Blocked", override:"Override / unresolved"
+      };
+      const globalBaseline = {
+        inventory:["partial","Registry exists; additional sources and downloads remain in progress."],
+        rights:["partial","Some sources are approved in the registry; others need review or permission."],
+        extract:["partial","Several sources are extracted; others remain pending. Extraction alone is not training readiness."],
+        clean:["pending","The 03_clean folder was empty at the snapshot."],
+        split:["pending","The 04_splits folder was empty; create document-level train, validation and test splits."],
+        tokenizer:["pending","The 05_tokenizer folder was empty."],
+        posttrain:["pending","Purpose-specific SFT, preference and RL datasets have not been verified ready."],
+        evaluation:["partial","ARC evaluation records exist separately; rights and leakage checks remain."],
+        readiness:["blocked","Clean data, splits, tokenizer and final checks are not yet ready."]
+      };
+      const message = document.getElementById("message");
+      const scopeSelect = document.getElementById("scope");
+      const cards = document.getElementById("cards");
+      const history = document.getElementById("history");
+      const overrides = document.getElementById("overrides");
+      const syncStatus = document.getElementById("sync-status");
+      let state = {version:1, sources:initialSources, sourceSnapshot:SNAPSHOT_DATE, decisions:{}, history:[]};
+      let storageAvailable = true;
+      let fileHandle = null;
+      let lastDiskText = null;
+      let synced = false;
+      let busy = false;
+
+      function notify(text, isError = false) {
+        message.textContent = text;
+        message.className = isError ? "error" : "ok";
+      }
+
+      function validSource(source) {
+        return source && ["source_id","source_name","rights_status","processing_status","license_name"]
+          .every(key => typeof source[key] === "string") && source.source_id.length > 0;
+      }
+
+      function validState(value) {
+        if (!value || value.version !== 1 || !Array.isArray(value.sources) ||
+            !value.sources.every(validSource) ||
+            new Set(value.sources.map(source => source.source_id)).size !== value.sources.length ||
+            value.sources.some(source => source.source_id === "workspace" || source.source_id.includes("|")) ||
+            typeof value.sourceSnapshot !== "string" ||
+            !value.decisions || typeof value.decisions !== "object" || Array.isArray(value.decisions) ||
+            !Array.isArray(value.history)) return false;
+        const validDecision = item => item && typeof item.scope === "string" &&
+          typeof item.stage === "string" && Object.hasOwn(statuses, item.status) &&
+          typeof item.note === "string" && (item.status !== "override" || item.note.trim()) &&
+          typeof item.time === "string";
+        return Object.entries(value.decisions).every(([key, item]) =>
+          validDecision(item) && key === `${item.scope}|${item.stage}` && item.status !== "baseline") &&
+          value.history.every(validDecision);
+      }
+
+      function setSync(text, isError = false) {
+        syncStatus.textContent = text;
+        syncStatus.className = isError ? "error" : "ok";
+      }
+
+      function openHandleDB() {
+        return new Promise((resolve,reject) => {
+          const request = indexedDB.open(HANDLE_DB,1);
+          request.onupgradeneeded = () => request.result.createObjectStore("files");
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      }
+
+      async function rememberHandle(handle) {
+        const db = await openHandleDB();
+        try {
+          await new Promise((resolve,reject) => {
+            const transaction = db.transaction("files","readwrite");
+            transaction.objectStore("files").put(handle,"tracker");
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => reject(transaction.error);
+            transaction.onabort = () => reject(transaction.error || new Error("File connection was aborted"));
+          });
+        } finally {
+          db.close();
+        }
+      }
+
+      async function recalledHandle() {
+        const db = await openHandleDB();
+        try {
+          return await new Promise((resolve,reject) => {
+            const request = db.transaction("files","readonly").objectStore("files").get("tracker");
+            request.onsuccess = () => resolve(request.result || null);
+            request.onerror = () => reject(request.error);
+          });
+        } finally {
+          db.close();
+        }
+      }
+
+      async function writeFile(handle, text) {
+        const writable = await handle.createWritable();
+        try {
+          await writable.write(text);
+          await writable.close();
+        } catch (error) {
+          try { await writable.abort(); } catch (abortError) {
+            throw new Error(`${error.message}; could not abort file write: ${abortError.message}`);
+          }
+          throw error;
+        }
+      }
+
+      async function persist(next, recover = false) {
+        if (!storageAvailable && !recover) {
+          notify("Browser storage is unavailable. Changes were not saved.", true);
+          return false;
+        }
+        if (!fileHandle || !synced) {
+          notify("Connect or reconnect the tracker file before saving.", true);
+          return false;
+        }
+        if (busy) {
+          notify("A save is already in progress. Please wait.", true);
+          return false;
+        }
+        busy = true;
+        try {
+          const browserText = localStorage.getItem(STORAGE_KEY);
+          if (browserText !== null && browserText !== JSON.stringify(state)) {
+            synced = false;
+            throw new Error("Browser data changed elsewhere. Reconnect the file before saving");
+          }
+          const diskText = await (await fileHandle.getFile()).text();
+          if (diskText !== lastDiskText) {
+            synced = false;
+            throw new Error("The tracker file changed elsewhere. Reconnect the file before saving");
+          }
+          if (localStorage.getItem(STORAGE_KEY) !== browserText) {
+            throw new Error("Browser data changed while saving. Reconnect the file before saving");
+          }
+          const nextText = JSON.stringify(next,null,2);
+          await writeFile(fileHandle,nextText);
+          lastDiskText = nextText;
+          try {
+            if (localStorage.getItem(STORAGE_KEY) !== browserText) {
+              throw new Error("browser data changed during the file write");
+            }
+          } catch (error) {
+            throw new Error(`The file was saved but browser data was not updated: ${error.message}. Reconnect to resolve`);
+          }
+          state = next;
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+            storageAvailable = true;
+            setSync(`Synced with ${fileHandle.name}.`);
+            return true;
+          } catch (error) {
+            storageAvailable = false;
+            synced = false;
+            throw new Error(`The file was saved but browser storage failed: ${error.message}. Reconnect the file to recover`);
+          }
+        } catch (error) {
+          synced = false;
+          setSync(`Not synchronized: ${error.message}`,true);
+          notify(`Could not synchronize: ${error.message}`, true);
+          return false;
+        } finally {
+          busy = false;
+        }
+      }
+
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved !== null) {
+          const parsed = JSON.parse(saved);
+          if (!validState(parsed)) throw new Error("Saved tracker data has an invalid format");
+          state = parsed;
+        }
+      } catch (error) {
+        storageAvailable = false;
+        notify(`Could not load saved tracker data: ${error.message}. Existing data was not overwritten.`, true);
+      }
+
+      async function connectExisting(handle) {
+        const text = await (await handle.getFile()).text();
+        let imported;
+        try {
+          imported = JSON.parse(text);
+        } catch (error) {
+          throw new Error(`Selected file is not valid tracker JSON: ${error.message}`);
+        }
+        if (!validState(imported)) throw new Error("Selected file is not a valid tracker state");
+        if ((!storageAvailable || JSON.stringify(imported) !== JSON.stringify(state)) &&
+            !window.confirm("The file and browser have different tracker data. Replace the browser's data with the selected file? Cancel leaves both unchanged.")) {
+          return;
+        }
+        await rememberHandle(handle);
+        try {
+          localStorage.setItem(STORAGE_KEY,JSON.stringify(imported));
+        } catch (error) {
+          storageAvailable = false;
+          synced = false;
+          throw new Error(`Could not update browser storage: ${error.message}`);
+        }
+        fileHandle = handle;
+        lastDiskText = text;
+        state = imported;
+        storageAvailable = true;
+        synced = true;
+        refreshScope();
+        render();
+        setSync(`Synced with ${handle.name}.`);
+        notify("Connected the tracker file and browser storage.");
+      }
+
+      document.getElementById("create-file").addEventListener("click",async () => {
+        if (busy) {
+          notify("A file operation is already in progress. Please wait.",true);
+          return;
+        }
+        if (!storageAvailable) {
+          notify("Browser data could not be loaded. Connect an existing backup instead.",true);
+          return;
+        }
+        busy = true;
+        try {
+          if (!window.showSaveFilePicker) throw new Error("This browser does not support connecting a local file");
+          const handle = await window.showSaveFilePicker({
+            suggestedName:"stage-tracker-state.json",
+            types:[{description:"JSON file",accept:{"application/json":[".json"]}}]
+          });
+          const text = await (await handle.getFile()).text();
+          if (text.trim()) throw new Error("The selected file is not empty. Use Connect existing file to avoid overwriting it");
+          const nextText = JSON.stringify(state,null,2);
+          await writeFile(handle,nextText);
+          await rememberHandle(handle);
+          localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
+          fileHandle = handle;
+          lastDiskText = nextText;
+          synced = true;
+          setSync(`Synced with ${handle.name}.`);
+          notify("Created the tracker file and connected browser storage.");
+        } catch (error) {
+          if (error.name !== "AbortError") {
+            synced = false;
+            setSync(`File connection failed: ${error.message}`,true);
+            notify(`Could not complete file connection: ${error.message}. If the file was created, connect it as an existing file.`,true);
+          }
+        } finally {
+          busy = false;
+        }
+      });
+
+      document.getElementById("open-file").addEventListener("click",async () => {
+        if (busy) {
+          notify("A file operation is already in progress. Please wait.",true);
+          return;
+        }
+        busy = true;
+        try {
+          if (!window.showOpenFilePicker) throw new Error("This browser does not support connecting a local file");
+          const [handle] = await window.showOpenFilePicker({
+            multiple:false, types:[{description:"JSON file",accept:{"application/json":[".json"]}}]
+          });
+          await connectExisting(handle);
+        } catch (error) {
+          if (error.name !== "AbortError") {
+            synced = false;
+            setSync(`File connection failed: ${error.message}`,true);
+            notify(`Could not connect tracker file: ${error.message}`,true);
+          }
+        } finally {
+          busy = false;
+        }
+      });
+
+      document.getElementById("reconnect-file").addEventListener("click",async () => {
+        if (busy) {
+          notify("A file operation is already in progress. Please wait.",true);
+          return;
+        }
+        if (!fileHandle) {
+          notify("No saved file connection was found. Connect an existing file instead.",true);
+          return;
+        }
+        busy = true;
+        try {
+          if (await fileHandle.requestPermission({mode:"readwrite"}) !== "granted") {
+            throw new Error("Permission to write the tracker file was not granted");
+          }
+          await connectExisting(fileHandle);
+        } catch (error) {
+          if (error.name !== "AbortError") {
+            synced = false;
+            setSync(`Reconnect failed: ${error.message}`,true);
+            notify(`Could not reconnect tracker file: ${error.message}`,true);
+          }
+        } finally {
+          busy = false;
+        }
+      });
+
+      async function restoreConnection() {
+        busy = true;
+        try {
+          if (!window.indexedDB) throw new Error("Browser file connection storage is unavailable");
+          fileHandle = await recalledHandle();
+          if (!fileHandle) {
+            setSync("Not connected. Create or connect the tracker file before saving.",true);
+            return;
+          }
+          if (await fileHandle.queryPermission({mode:"readwrite"}) !== "granted") {
+            setSync(`Permission needed for ${fileHandle.name}. Select Reconnect saved file.`,true);
+            return;
+          }
+          const text = await (await fileHandle.getFile()).text();
+          const fileState = JSON.parse(text);
+          if (!validState(fileState) || !storageAvailable || JSON.stringify(fileState) !== JSON.stringify(state)) {
+            setSync("File and browser data differ or cannot be verified. Select Reconnect saved file.",true);
+            return;
+          }
+          lastDiskText = text;
+          localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
+          synced = true;
+          setSync(`Synced with ${fileHandle.name}.`);
+        } catch (error) {
+          synced = false;
+          setSync(`Could not restore file connection: ${error.message}`,true);
+        } finally {
+          busy = false;
+        }
+      }
+
+      function option(value, text) {
+        const element = document.createElement("option");
+        element.value = value;
+        element.textContent = text;
+        return element;
+      }
+
+      function refreshScope(selected = scopeSelect.value || "workspace") {
+        scopeSelect.replaceChildren(option("workspace","Entire workspace"));
+        state.sources.forEach(source => scopeSelect.append(option(source.source_id,source.source_name)));
+        scopeSelect.value = [...scopeSelect.options].some(item => item.value === selected) ? selected : "workspace";
+        document.getElementById("snapshot-info").textContent =
+          `Source registry snapshot: ${state.sourceSnapshot}. Folder and stage observations remain the ${SNAPSHOT_DATE} snapshot until you update them.`;
+      }
+
+      function baseline(scope, stage) {
+        if (scope === "workspace") return globalBaseline[stage];
+        const source = state.sources.find(item => item.source_id === scope);
+        if (stage === "inventory") return ["done","Present in the source registry; provenance still needs review."];
+        if (stage === "rights") {
+          const status = source.rights_status === "approved" ? "done" :
+            ["blocked","permission-required"].includes(source.rights_status) ? "blocked" : "pending";
+          return [status,`Registry rights: ${source.rights_status}; license: ${source.license_name || "not recorded"}. Confirm conditions before use.`];
+        }
+        if (stage === "extract") {
+          if (scope === "ai4bharat-samanantar") return ["partial","Registry says ready, but the detailed manifest says extracting; verify completion."];
+          if (scope === "eswardivi-indiccorp-duplicate") return ["pending","Recorded as a duplicate; not separately extracted."];
+          return [source.processing_status === "ready" ? "done" : "pending",
+            `Registry processing status: ${source.processing_status}. This does not imply rights approval.`];
+        }
+        if (stage === "split" && scope === "google-dakshina") {
+          return ["blocked","Existing extraction combines original train, dev and test data; preserve original held-out sets."];
+        }
+        if (stage === "evaluation" && scope === "indic-benchmark-telugu-arc") {
+          return ["partial","Evaluation records exist separately; rights and leakage checks are pending."];
+        }
+        if (stage === "readiness") return ["blocked","No source-specific clean data, verified splits or tokenizer were recorded at the snapshot."];
+        if (stage === "posttrain") return ["pending","Purpose-specific data has not been verified ready."];
+        if (stage === "evaluation") return ["pending","Source-specific evaluation and leakage checks are not recorded."];
+        return ["pending","No completed output recorded in the corresponding workspace folder at the snapshot."];
+      }
+
+      function node(tag, className, text) {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        if (text !== undefined) element.textContent = text;
+        return element;
+      }
+
+      function render() {
+        const scope = scopeSelect.value;
+        const source = state.sources.find(item => item.source_id === scope);
+        document.getElementById("source-info").textContent = source
+          ? `Source ID: ${source.source_id}. Status changes here do not modify the source registry.`
+          : "Workspace-wide progress is independent of each source's progress.";
+        cards.replaceChildren();
+        stages.forEach(([stage,title]) => {
+          const [observed, detail] = baseline(scope,stage);
+          const current = state.decisions[`${scope}|${stage}`];
+          const card = node("article","card");
+          const head = node("div","card-head");
+          head.append(node("h3","",title));
+          const active = current ? current.status : observed;
+          head.append(node("span",`badge ${active}`,current ? statuses[active] : `Observed: ${active}`));
+          const observedDate = source && ["inventory","rights","extract"].includes(stage)
+            ? state.sourceSnapshot : SNAPSHOT_DATE;
+          card.append(head,node("p","baseline",`Baseline (${observedDate}): ${detail}`));
+          if (current) card.append(node("p","muted",`Saved: ${current.note || "No note"} (${current.time})`));
+          const selectLabel = node("label","","Decision");
+          const select = node("select");
+          Object.entries(statuses).forEach(([value,text]) => select.append(option(value,text)));
+          select.value = current ? current.status : "baseline";
+          selectLabel.append(select);
+          const noteLabel = node("label","","Reason / follow-up");
+          const note = node("textarea");
+          note.placeholder = "Required for an override; useful for any decision";
+          note.value = current ? current.note : "";
+          noteLabel.append(note);
+          const save = node("button","","Save decision");
+          save.type = "button";
+          const result = node("p","card-status");
+          result.setAttribute("role","status");
+          save.addEventListener("click",async () => {
+            const status = select.value;
+            const text = note.value.trim();
+            if (status === "override" && !text) {
+              result.className = "card-status error";
+              result.textContent = "Enter a reason before saving an override.";
+              note.focus();
+              return;
+            }
+            const record = {scope,stage,status,note:text,time:new Date().toISOString()};
+            const decisions = {...state.decisions};
+            if (status === "baseline") delete decisions[`${scope}|${stage}`];
+            else decisions[`${scope}|${stage}`] = record;
+            const next = {...state, decisions, history:[...state.history,record]};
+            if (await persist(next)) {
+              render();
+              notify(`Saved ${title} for ${source ? source.source_name : "the workspace"} in the browser and connected file.`);
+            }
+          });
+          card.append(selectLabel,noteLabel,save,result);
+          cards.append(card);
+        });
+        history.replaceChildren();
+        if (!state.history.length) history.append(node("li","muted","No decisions recorded yet."));
+        [...state.history].reverse().forEach(item => {
+          const sourceName = state.sources.find(source => source.source_id === item.scope)?.source_name || item.scope;
+          history.append(node("li","",`${item.time} — ${sourceName} — ${stageNames[item.stage] || item.stage}: ${statuses[item.status] || item.status}${item.note ? ` — ${item.note}` : ""}`));
+        });
+        overrides.replaceChildren();
+        const unresolved = Object.values(state.decisions).filter(item => item.status === "override");
+        if (!unresolved.length) overrides.append(node("p","muted","No unresolved overrides recorded."));
+        unresolved.forEach(item => {
+          const line = node("p");
+          const sourceName = state.sources.find(source => source.source_id === item.scope)?.source_name || item.scope;
+          line.append(node("span","",`${sourceName} — ${stageNames[item.stage] || item.stage}: ${item.note} `));
+          const open = node("button","","Open");
+          open.type = "button";
+          open.addEventListener("click",() => {
+            if ([...scopeSelect.options].some(option => option.value === item.scope)) {
+              scopeSelect.value = item.scope;
+              render();
+              cards.scrollIntoView({behavior:"smooth"});
+            } else {
+              notify(`Source ${item.scope} is not in the current registry snapshot; restore its registry to edit this decision.`,true);
+            }
+          });
+          line.append(open);
+          overrides.append(line);
+        });
+      }
+
+      scopeSelect.addEventListener("change",render);
+      document.getElementById("registry-file").addEventListener("change",async event => {
+        const file = event.target.files[0];
+        if (!file) return;
+        try {
+          const data = JSON.parse(await file.text());
+          if (!data || !Array.isArray(data.sources) || !data.sources.length) throw new Error("Registry has no sources array");
+          const sources = data.sources.map(source => ({
+            source_id:source.source_id, source_name:source.source_name,
+            rights_status:source.rights_status, processing_status:source.processing_status,
+            license_name:source.license_name
+          }));
+          if (!sources.every(validSource) || new Set(sources.map(source => source.source_id)).size !== sources.length ||
+              sources.some(source => source.source_id === "workspace" || source.source_id.includes("|"))) {
+            throw new Error("Registry source fields or IDs are invalid");
+          }
+          if (await persist({...state,sources,sourceSnapshot:`Imported ${new Date().toISOString()} from ${file.name}`})) {
+            refreshScope();
+            render();
+            notify("Registry source list refreshed. Existing decisions and history were retained; stage folders were not scanned.");
+          }
+        } catch (error) {
+          notify(`Could not import registry: ${error.message}`,true);
+        } finally {
+          event.target.value = "";
+        }
+      });
+
+      document.getElementById("export").addEventListener("click",() => {
+        if (!storageAvailable) {
+          notify("Tracker data could not be loaded. Restore a backup before exporting.",true);
+          return;
+        }
+        const blob = new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+        const url = URL.createObjectURL(blob);
+        const link = node("a");
+        link.href = url;
+        link.download = "stage-tracker-state.json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url),1000);
+        notify("Backup download started. Save or move it to E:\\TeluguLLM\\manifests\\stage-tracker-state.json for a future assistant session.");
+      });
+      document.getElementById("import-file").addEventListener("change",async event => {
+        const file = event.target.files[0];
+        if (!file) return;
+        try {
+          const imported = JSON.parse(await file.text());
+          if (!validState(imported)) throw new Error("Not a valid stage tracker backup");
+          if (!window.confirm("Replace this browser's tracker decisions and history with the backup?")) return;
+          if (await persist(imported,true)) {
+            refreshScope("workspace");
+            render();
+            notify("Tracker backup restored.");
+          }
+        } catch (error) {
+          notify(`Could not restore backup: ${error.message}`,true);
+        } finally {
+          event.target.value = "";
+        }
+      });
+      refreshScope();
+      render();
+      restoreConnection();
+    })();
+  </script>
+</body>
+</html>

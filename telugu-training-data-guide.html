@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Telugu Training Data Guide</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172033;
+      --muted: #647087;
+      --line: #dde3ed;
+      --panel: #ffffff;
+      --canvas: #f4f6fa;
+      --blue: #3159a6;
+      --blue-soft: #edf3ff;
+      --gold: #d48b20;
+      --gold-soft: #fff5df;
+      --red: #b44c4c;
+      --red-soft: #fff0f0;
+      --green: #2f7d64;
+      --green-soft: #eaf6f1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--canvas);
+    }
+    header {
+      background: linear-gradient(135deg, #172033 0%, #263a66 100%);
+      color: white;
+      padding: 2.2rem clamp(1rem, 4vw, 3.5rem);
+    }
+    header h1 { margin: 0 0 .35rem; font-size: clamp(1.7rem, 4vw, 2.5rem); }
+    header p { max-width: 760px; margin: 0; color: #dce5f7; }
+    main {
+      max-width: 1500px;
+      margin: auto;
+      padding: 1.25rem clamp(.75rem, 3vw, 2rem) 3rem;
+    }
+    .grid { display: grid; gap: 1rem; }
+    .summary { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 1rem; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: 0 3px 14px rgba(23, 32, 51, .05);
+    }
+    .metric { padding: 1rem 1.1rem; }
+    .metric strong { display: block; font-size: 1.35rem; }
+    .metric span { color: var(--muted); font-size: .88rem; }
+    .section { padding: 1.15rem; margin-top: 1rem; }
+    h2 { margin: 0 0 .85rem; font-size: 1.15rem; }
+    h3 { margin: 0 0 .45rem; font-size: 1rem; }
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(120px, 1fr));
+      gap: .55rem;
+      overflow-x: auto;
+      padding-bottom: .35rem;
+    }
+    .stage {
+      min-height: 92px;
+      padding: .75rem;
+      border: 1px solid var(--line);
+      border-top: 4px solid var(--blue);
+      border-radius: 9px;
+      background: #fbfcff;
+    }
+    .stage:nth-child(2n) { border-top-color: var(--gold); }
+    .stage code { display: block; margin-top: .35rem; color: var(--blue); font-size: .76rem; overflow-wrap: anywhere; }
+    .stage span { color: var(--muted); font-size: .82rem; }
+    .two-columns { grid-template-columns: 1.35fr 1fr; }
+    .rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+    .rule {
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      padding: .8rem;
+      background: #fbfcfe;
+    }
+    .rule strong { display: block; margin-bottom: .15rem; }
+    .rule p { margin: 0; color: var(--muted); }
+    .warning {
+      border: 1px solid #eccd99;
+      background: var(--gold-soft);
+      border-radius: 9px;
+      padding: .85rem;
+    }
+    .warning strong { color: #81540e; }
+    .warning p { margin: .25rem 0 0; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .65rem;
+      margin-bottom: .8rem;
+    }
+    input[type="file"], input[type="search"] {
+      font: inherit;
+      border: 1px solid #c9d1df;
+      border-radius: 7px;
+      padding: .55rem .65rem;
+      background: white;
+    }
+    input[type="search"] { min-width: 230px; }
+    button {
+      font: inherit;
+      border: 1px solid #c9d1df;
+      border-radius: 7px;
+      background: white;
+      padding: .55rem .75rem;
+      cursor: pointer;
+      font-weight: 650;
+    }
+    button:hover { background: var(--blue-soft); border-color: #91a7d1; }
+    .table-wrap { overflow: auto; max-height: 520px; border: 1px solid var(--line); border-radius: 9px; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 900px; }
+    th, td {
+      padding: .65rem .75rem;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid #edf0f5;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #f1f4f9;
+      white-space: nowrap;
+      font-size: .84rem;
+    }
+    td { overflow-wrap: anywhere; }
+    tbody tr:hover { background: #fafbfe; }
+    a { color: var(--blue); }
+    .tag {
+      display: inline-block;
+      border-radius: 999px;
+      padding: .18rem .48rem;
+      font-size: .75rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .tag-danger { color: var(--red); background: var(--red-soft); }
+    .tag-good { color: var(--green); background: var(--green-soft); }
+    .tag-info { color: var(--blue); background: var(--blue-soft); }
+    #status { color: var(--muted); margin: .2rem 0 .7rem; }
+    .manifest {
+      width: 100%;
+      min-height: 235px;
+      resize: vertical;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: .8rem;
+      color: #263149;
+      background: #fbfcfe;
+      font: 12.5px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .workbench-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem;
+    }
+    .progress-track {
+      width: min(330px, 100%);
+      height: 9px;
+      border-radius: 999px;
+      background: #e8ecf3;
+      overflow: hidden;
+    }
+    .progress-track span {
+      display: block;
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--green);
+      transition: width .2s ease;
+    }
+    .workflow-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .75rem;
+    }
+    .workflow-card {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: .85rem;
+      background: #fbfcfe;
+    }
+    .workflow-card h3 { display: flex; align-items: center; gap: .45rem; }
+    .step-number {
+      display: inline-grid;
+      width: 28px;
+      height: 28px;
+      place-items: center;
+      flex: 0 0 28px;
+      border-radius: 50%;
+      color: white;
+      background: var(--blue);
+      font-size: .82rem;
+    }
+    .task-list { display: grid; gap: .48rem; margin-top: .65rem; }
+    .task-list label { display: flex; align-items: flex-start; gap: .5rem; cursor: pointer; }
+    .task-list input { margin-top: .28rem; }
+    .task-list label.done span { color: var(--muted); text-decoration: line-through; }
+    .source-status { min-width: 150px; }
+    .source-notes {
+      width: 100%;
+      min-height: 38px;
+      resize: vertical;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: .45rem .55rem;
+      font: inherit;
+      background: white;
+    }
+    .source-table { min-width: 1120px; }
+    .source-table th:nth-child(1) { width: 190px; }
+    .source-table th:nth-child(2) { width: 100px; }
+    .source-table th:nth-child(3) { width: 145px; }
+    .source-table th:nth-child(4) { width: 180px; }
+    .source-table th:nth-child(5) { width: 210px; }
+    .reset-link { color: var(--red); background: transparent; border: 0; padding: .25rem; }
+    footer { color: var(--muted); text-align: center; padding-top: 1.5rem; font-size: .85rem; }
+    @media (max-width: 980px) {
+      .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-columns { grid-template-columns: 1fr; }
+      .workflow-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 620px) {
+      .summary, .rules { grid-template-columns: 1fr; }
+      input[type="search"] { width: 100%; min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Telugu Training Data Workspace</h1>
+    <p>Data organization guidance for tokenizer preparation, supervised fine-tuning, preference training, RL, and evaluation.</p>
+    <p><a href="telugu-data-stage-tracker.html" style="color:#dce5f7">Open the stage tracker</a></p>
+  </header>
+
+  <main>
+    <div class="grid summary">
+      <div class="panel metric"><strong>8 stages</strong><span>Separate raw through evaluation</span></div>
+      <div class="panel metric"><strong>4 training uses</strong><span>Tokenizer, SFT, preferences, RL</span></div>
+      <div class="panel metric"><strong>Read-only raw data</strong><span>Preserve the original source</span></div>
+      <div class="panel metric"><strong>Source-based splits</strong><span>Prevent document leakage</span></div>
+    </div>
+
+    <section class="panel section" id="workbench">
+      <div class="workbench-head">
+        <div>
+          <h2>Step-by-step preparation workbench</h2>
+          <p id="workflow-progress-text" style="margin:0;color:var(--muted)">Complete each source before moving to the next stage.</p>
+        </div>
+        <div>
+          <div class="progress-track" aria-label="Preparation progress"><span id="workflow-progress"></span></div>
+          <button id="reset-workflow" class="reset-link" type="button">Reset saved progress</button>
+        </div>
+      </div>
+
+      <div class="workflow-grid" style="margin-top:.85rem">
+        <article class="workflow-card">
+          <h3><span class="step-number">1</span> Audit and rights</h3>
+          <div class="task-list" data-step="rights">
+            <label><input type="checkbox" value="Identify one source"><span>Choose one source folder to process.</span></label>
+            <label><input type="checkbox" value="Verify license"><span>Record its license or explicit permission.</span></label>
+            <label><input type="checkbox" value="Approve usage"><span>Set permitted uses: tokenizer, SFT, preference, RL, evaluation.</span></label>
+            <label><input type="checkbox" value="Record provenance"><span>Save source URL, owner, date, and data version.</span></label>
+          </div>
+        </article>
+
+        <article class="workflow-card">
+          <h3><span class="step-number">2</span> Extract text</h3>
+          <div class="task-list" data-step="extract">
+            <label><input type="checkbox" value="Inventory format"><span>Inventory files and formats in this source.</span></label>
+            <label><input type="checkbox" value="Extract text"><span>Extract PDFs, EPUBs, CSV, Parquet, SRT, or TXT.</span></label>
+            <label><input type="checkbox" value="Preserve originals"><span>Keep originals unchanged under <code>01_raw</code>.</span></label>
+            <label><input type="checkbox" value="Store extracted text"><span>Write normalized extraction under <code>02_extracted</code>.</span></label>
+          </div>
+        </article>
+
+        <article class="workflow-card">
+          <h3><span class="step-number">3</span> Clean and classify</h3>
+          <div class="task-list" data-step="clean">
+            <label><input type="checkbox" value="OCR cleanup"><span>Remove PDF headers, footers, broken lines, and OCR errors.</span></label>
+            <label><input type="checkbox" value="NFC normalization"><span>Apply Telugu Unicode NFC normalization.</span></label>
+            <label><input type="checkbox" value="Script tagging"><span>Tag Telugu, Latin, code-mixed, and transliterated text.</span></label>
+            <label><input type="checkbox" value="Quality checks"><span>Remove empty, duplicate, corrupted, or nonsensical records.</span></label>
+          </div>
+        </article>
+
+        <article class="workflow-card">
+          <h3><span class="step-number">4</span> Deduplicate and split</h3>
+          <div class="task-list" data-step="split">
+            <label><input type="checkbox" value="Exact dedup"><span>Deduplicate exact text and repeated documents.</span></label>
+            <label><input type="checkbox" value="Near dedup"><span>Detect near duplicates across sources.</span></label>
+            <label><input type="checkbox" value="Source split"><span>Split by source or document, never random individual lines.</span></label>
+            <label><input type="checkbox" value="Write splits"><span>Create train, validation, and test records.</span></label>
+          </div>
+        </article>
+
+        <article class="workflow-card">
+          <h3><span class="step-number">5</span> Build training sets</h3>
+          <div class="task-list" data-step="training">
+            <label><input type="checkbox" value="Tokenizer corpus"><span>Build a broad, diverse tokenizer corpus.</span></label>
+            <label><input type="checkbox" value="SFT records"><span>Convert approved data to prompt-response records.</span></label>
+            <label><input type="checkbox" value="Preference records"><span>Create prompt/chosen/rejected preference records if needed.</span></label>
+            <label><input type="checkbox" value="RL records"><span>Create prompt, response, reward, and policy metadata if needed.</span></label>
+          </div>
+        </article>
+
+        <article class="workflow-card">
+          <h3><span class="step-number">6</span> Evaluate and release</h3>
+          <div class="task-list" data-step="evaluation">
+            <label><input type="checkbox" value="Hold out evaluation"><span>Keep evaluation examples outside every training split.</span></label>
+            <label><input type="checkbox" value="Leakage test"><span>Check text overlap among train, validation, and test.</span></label>
+            <label><input type="checkbox" value="Write manifest"><span>Record checksums, counts, licenses, splits, and processing versions.</span></label>
+            <label><input type="checkbox" value="Approve release"><span>Mark only rights-approved sources for each activity.</span></label>
+          </div>
+        </article>
+      </div>
+
+      <div class="workflow-card" style="margin-top:.85rem">
+        <h3>Persistent registry</h3>
+        <p style="margin:.35rem 0">
+          Add every future source through
+          <code>E:\TeluguLLM\manifests\catalog\source-template.json</code>.
+          Keep the source registry at
+          <code>E:\TeluguLLM\manifests\source_registry.csv</code>
+          and <code>source_registry.json</code>.
+        </p>
+        <ul style="margin:.55rem 0 0">
+          <li>Save license evidence under <code>rights\evidence\&lt;source-id&gt;\</code>.</li>
+          <li>Save SHA-256 checksums under <code>checks\</code>.</li>
+          <li>Use <code>source_manifest.schema.json</code> to validate each catalog manifest.</li>
+          <li>Follow the rules in <code>E:\TeluguLLM\README.md</code>.</li>
+        </ul>
+      </div>
+
+      <div class="warning" style="margin-top:.85rem">
+        <strong>IndicCorpV2 verification</strong>
+        <p>Large monolingual sources are rebuilt as 100,000-line text shards instead of one unreadable file. Open each generated verification preview for Telugu samples, and inspect individual shards before splitting or training.</p>
+      </div>
+
+      <h2 style="margin-top:1.15rem">Source queue</h2>
+      <div class="table-wrap">
+        <table class="source-table">
+          <thead>
+            <tr>
+              <th>Source</th>
+              <th>Files</th>
+              <th>Size</th>
+              <th>Status</th>
+              <th>Notes and next action</th>
+              <th>Primary formats</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-source="huggingface"><td><code>E:\huggingface_datasets</code></td><td>1,897</td><td>343.33 GiB</td><td><select class="source-status"><option>Pending</option><option>In progress</option><option>Rights review</option><option>Ready</option><option>Blocked</option></select></td><td><textarea class="source-notes" placeholder="Rights, extraction, or blocker..."></textarea></td><td>Parquet, TXT, CSV</td></tr>
+            <tr data-source="telugu-ebooks"><td><code>E:\Telugu_Ebooks</code></td><td>1,553</td><td>16.37 GiB</td><td><select class="source-status"><option>Pending</option><option>In progress</option><option>Rights review</option><option>Ready</option><option>Blocked</option></select></td><td><textarea class="source-notes" placeholder="Rights, extraction, or blocker..."></textarea></td><td>PDF, EPUB, XML, HTML</td></tr>
+            <tr data-source="ramayana"><td><code>E:\Ramayana_chaganti</code></td><td>207</td><td>12.32 GiB</td><td><select class="source-status"><option>Pending</option><option>In progress</option><option>Rights review</option><option>Ready</option><option>Blocked</option></select></td><td><textarea class="source-notes" placeholder="Rights, extraction, or blocker..."></textarea></td><td>MP3, SRT, TXT</td></tr>
+            <tr data-source="ndl"><td><code>E:\ndl_resources</code></td><td>3,320</td><td>9.14 GiB</td><td><select class="source-status"><option>Pending</option><option>In progress</option><option>Rights review</option><option>Ready</option><option>Blocked</option></select></td><td><textarea class="source-notes" placeholder="Rights, extraction, or blocker..."></textarea></td><td>PDF</td></tr>
+            <tr data-source="transcripts"><td><code>E:\transcripts</code></td><td>91</td><td>5.6 MB</td><td><select class="source-status"><option>Pending</option><option>In progress</option><option>Rights review</option><option>Ready</option><option>Blocked</option></select></td><td><textarea class="source-notes" placeholder="Rights, extraction, or blocker..."></textarea></td><td>TXT, CSV, JSON</td></tr>
+            <tr data-source="kaggle"><td><code>E:\kaggale</code></td><td>4</td><td>463 MB</td><td><select class="source-status"><option>Pending</option><option>In progress</option><option>Rights review</option><option>Ready</option><option>Blocked</option></select></td><td><textarea class="source-notes" placeholder="Rights, extraction, or blocker..."></textarea></td><td>CSV, ZIP</td></tr>
+            <tr data-source="ndli"><td><code>E:\NDLI_Telugu</code></td><td>0</td><td>0 GiB</td><td><select class="source-status"><option>Pending</option><option>In progress</option><option>Rights review</option><option>Ready</option><option>Blocked</option></select></td><td><textarea class="source-notes" placeholder="Expected source location or blocker..."></textarea></td><td>Empty or not populated</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel section">
+      <h2>Recommended workspace</h2>
+      <div class="pipeline" aria-label="Data pipeline stages">
+        <div class="stage"><strong>Inbox</strong><code>00_inbox</code><span>Incoming files</span></div>
+        <div class="stage"><strong>Raw</strong><code>01_raw</code><span>Immutable originals</span></div>
+        <div class="stage"><strong>Extracted</strong><code>02_extracted</code><span>Text and transcripts</span></div>
+        <div class="stage"><strong>Clean</strong><code>03_clean</code><span>Purpose-specific sets</span></div>
+        <div class="stage"><strong>Splits</strong><code>04_splits</code><span>Train, validation, test</span></div>
+        <div class="stage"><strong>Tokenizer</strong><code>05_tokenizer</code><span>Corpus and artifacts</span></div>
+        <div class="stage"><strong>Runs</strong><code>06_runs</code><span>Training outputs</span></div>
+        <div class="stage"><strong>Evaluation</strong><code>07_evaluation</code><span>Held-out benchmarks</span></div>
+      </div>
+    </section>
+
+    <div class="grid two-columns">
+      <section class="panel section">
+        <h2>Stage rules</h2>
+        <div class="rules">
+          <div class="rule">
+            <strong>Tokenizer corpus</strong>
+            <p>Prefer broad, clean Telugu text. Preserve script and track Telugu, code-mixed, and transliterated text separately. Normalize a training copy with NFC.</p>
+          </div>
+          <div class="rule">
+            <strong>SFT dataset</strong>
+            <p>Use prompt-response records with ID, language, source, prompt, response, license, and split fields.</p>
+          </div>
+          <div class="rule">
+            <strong>Preference dataset</strong>
+            <p>Store prompt, chosen response, rejected response, provenance, and dataset version for DPO or similar training.</p>
+          </div>
+          <div class="rule">
+            <strong>RL dataset</strong>
+            <p>Keep prompts, generated responses, rewards or outcomes, and policy/reward-model/run versions separate and reproducible.</p>
+          </div>
+          <div class="rule">
+            <strong>Splitting</strong>
+            <p>Deduplicate first. Split by source or document, never random individual lines, to avoid near-duplicate leakage.</p>
+          </div>
+          <div class="rule">
+            <strong>Provenance</strong>
+            <p>Record dataset version, source, license or permission, language, script, processing steps, and assigned split.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel section">
+        <h2>ytb.csv audit</h2>
+        <div class="warning">
+          <strong>Not direct training text</strong>
+          <p>This CSV contains video metadata, not transcripts. Titles are not sufficient for tokenizer, SFT, preference, or RL preparation.</p>
+        </div>
+        <ul>
+          <li><strong>Channel:</strong> values such as <code>223k</code> look like subscriber counts, not channel names.</li>
+          <li><strong>Views:</strong> every loaded value may be <code>N/A</code>.</li>
+          <li><strong>Headers:</strong> verify and rename columns before downstream use.</li>
+          <li><strong>Rights:</strong> use transcripts only when permission and a license permit it.</li>
+          <li><strong>Evaluation:</strong> keep held-out examples separate from all training stages.</li>
+        </ul>
+      </section>
+    </div>
+
+    <section class="panel section">
+      <h2>CSV inspector</h2>
+      <div class="controls">
+        <input id="csv-file" type="file" accept=".csv,text/csv">
+        <input id="search" type="search" placeholder="Search title or channel...">
+        <button id="clear" type="button">Clear table</button>
+      </div>
+      <p id="status" role="status">Choose <code>ytb.csv</code> to inspect its rows locally in the browser.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Title</th>
+              <th>Channel column</th>
+              <th>URL</th>
+              <th>Upload date</th>
+              <th>Views column</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="rows">
+            <tr><td colspan="7" style="color: var(--muted); text-align:center;">No CSV loaded</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel section">
+      <h2>Dataset manifest template</h2>
+      <textarea id="manifest" class="manifest" readonly></textarea>
+      <div class="controls" style="margin: .65rem 0 0;">
+        <button id="copy" type="button">Copy manifest JSON</button>
+      </div>
+    </section>
+
+    <footer>Local browser view — uploaded CSV data does not leave this device.</footer>
+  </main>
+
+  <script>
+    "use strict";
+    (() => {
+      const fileInput = document.getElementById("csv-file");
+      const searchInput = document.getElementById("search");
+      const rowsElement = document.getElementById("rows");
+      const statusElement = document.getElementById("status");
+      const clearButton = document.getElementById("clear");
+      const copyButton = document.getElementById("copy");
+      const manifestElement = document.getElementById("manifest");
+      let rows = [];
+
+      const workflowStorageKey = "telugu-training-data-workbench-v1";
+
+      function loadWorkflow() {
+        try {
+          return JSON.parse(localStorage.getItem(workflowStorageKey)) || {};
+        } catch {
+          return {};
+        }
+      }
+
+      function saveWorkflow(state) {
+        localStorage.setItem(workflowStorageKey, JSON.stringify(state));
+      }
+
+      function updateWorkflowProgress() {
+        const taskInputs = [...document.querySelectorAll(".task-list input[type='checkbox']")];
+        const completed = taskInputs.filter(input => input.checked).length;
+        const percent = taskInputs.length ? Math.round(completed / taskInputs.length * 100) : 0;
+        document.getElementById("workflow-progress").style.width = `${percent}%`;
+        document.getElementById("workflow-progress-text").textContent =
+          `${completed} of ${taskInputs.length} preparation tasks completed (${percent}% complete).`;
+      }
+
+      function restoreAndBindWorkflow() {
+        const state = loadWorkflow();
+        document.querySelectorAll(".task-list").forEach(taskList => {
+          const step = taskList.dataset.step;
+          taskList.querySelectorAll("input[type='checkbox']").forEach(input => {
+            input.checked = Boolean(state.tasks?.[step]?.includes(input.value));
+            input.closest("label").classList.toggle("done", input.checked);
+          });
+        });
+
+        document.querySelectorAll("tr[data-source]").forEach(row => {
+          const source = row.dataset.source;
+          const select = row.querySelector(".source-status");
+          const notes = row.querySelector(".source-notes");
+          if (state.sources?.[source]) {
+            select.value = state.sources[source].status || "Pending";
+            notes.value = state.sources[source].notes || "";
+          }
+        });
+
+        document.querySelectorAll(".task-list input[type='checkbox']").forEach(input => {
+          input.addEventListener("change", () => {
+            const stateNow = loadWorkflow();
+            stateNow.tasks ||= {};
+            const taskList = input.closest(".task-list");
+            const step = taskList.dataset.step;
+            stateNow.tasks[step] = [...taskList.querySelectorAll("input:checked")].map(item => item.value);
+            saveWorkflow(stateNow);
+            input.closest("label").classList.toggle("done", input.checked);
+            updateWorkflowProgress();
+          });
+        });
+
+        document.querySelectorAll("tr[data-source]").forEach(row => {
+          const source = row.dataset.source;
+          const select = row.querySelector(".source-status");
+          const notes = row.querySelector(".source-notes");
+          const persist = () => {
+            const stateNow = loadWorkflow();
+            stateNow.sources ||= {};
+            stateNow.sources[source] = { status: select.value, notes: notes.value };
+            saveWorkflow(stateNow);
+          };
+          select.addEventListener("change", persist);
+          notes.addEventListener("input", persist);
+        });
+
+        document.getElementById("reset-workflow").addEventListener("click", () => {
+          if (!window.confirm("Reset all saved task and source progress?")) return;
+          localStorage.removeItem(workflowStorageKey);
+          document.querySelectorAll(".task-list input").forEach(input => {
+            input.checked = false;
+            input.closest("label").classList.remove("done");
+          });
+          document.querySelectorAll("tr[data-source]").forEach(row => {
+            row.querySelector(".source-status").value = "Pending";
+            row.querySelector(".source-notes").value = "";
+          });
+          updateWorkflowProgress();
+        });
+
+        updateWorkflowProgress();
+      }
+
+      const manifest = {
+        dataset_id: "telugu-example-v1",
+        stage: "00_inbox",
+        source: "replace-with-source",
+        language: "te",
+        scripts: ["Telugu", "Latin"],
+        license: "replace-with-license-or-permission",
+        rights_verified: false,
+        processing: [],
+        deduplicated: false,
+        split_method: "source-or-document",
+        splits: {
+          train: [],
+          validation: [],
+          test: []
+        }
+      };
+      manifestElement.value = JSON.stringify(manifest, null, 2);
+
+      function parseCSV(text) {
+        const parsed = [];
+        let row = [];
+        let field = "";
+        let quoted = false;
+        for (let i = 0; i < text.length; i++) {
+          const char = text[i];
+          if (char === '"' && quoted && text[i + 1] === '"') {
+            field += '"';
+            i++;
+          } else if (char === '"') {
+            quoted = !quoted;
+          } else if (char === "," && !quoted) {
+            row.push(field);
+            field = "";
+          } else if ((char === "\n" || char === "\r") && !quoted) {
+            if (char === "\r" && text[i + 1] === "\n") i++;
+            row.push(field);
+            if (row.some(value => value.trim() !== "")) parsed.push(row);
+            row = [];
+            field = "";
+          } else {
+            field += char;
+          }
+        }
+        row.push(field);
+        if (row.some(value => value.trim() !== "")) parsed.push(row);
+        return parsed;
+      }
+
+      function escapeHTML(value) {
+        const element = document.createElement("span");
+        element.textContent = value;
+        return element.innerHTML;
+      }
+
+      function render() {
+        const query = searchInput.value.trim().toLowerCase();
+        const filtered = rows.filter(row =>
+          !query ||
+          row.title.toLowerCase().includes(query) ||
+          row.channel.toLowerCase().includes(query) ||
+          row.url.toLowerCase().includes(query)
+        );
+        if (!filtered.length) {
+          rowsElement.innerHTML = `<tr><td colspan="7" style="color: var(--muted); text-align:center;">${rows.length ? "No matching rows" : "No CSV loaded"}</td></tr>`;
+          return;
+        }
+        rowsElement.innerHTML = filtered.map((row) => {
+          const suspiciousChannel = /^\d+(?:\.\d+)?[kKmMbB]?$/.test(row.channel.trim()) || row.channel.trim() === "";
+          const suspiciousViews = /^n\/a$/i.test(row.views.trim()) || row.views.trim() === "";
+          const issues = [];
+          if (suspiciousChannel) issues.push("Channel/name check");
+          if (suspiciousViews) issues.push("Views missing");
+          const status = issues.length
+            ? `<span class="tag tag-danger">${escapeHTML(issues.join(" / "))}</span>`
+            : `<span class="tag tag-info">Metadata only</span>`;
+          return `
+            <tr>
+              <td>${row.index}</td>
+              <td>${escapeHTML(row.title)}</td>
+              <td>${escapeHTML(row.channel)}</td>
+              <td>${row.url ? `<a href="${escapeHTML(row.url)}" target="_blank" rel="noopener">Open video</a>` : ""}</td>
+              <td>${escapeHTML(row.date)}</td>
+              <td>${escapeHTML(row.views)}</td>
+              <td>${status}</td>
+            </tr>`;
+        }).join("");
+        statusElement.textContent = `Loaded ${rows.length} rows; showing ${filtered.length}.`;
+      }
+
+      fileInput.addEventListener("change", async () => {
+        const file = fileInput.files[0];
+        if (!file) return;
+        const text = await file.text();
+        const parsed = parseCSV(text);
+        if (!parsed.length) {
+          statusElement.textContent = "The selected file does not contain readable CSV rows.";
+          rows = [];
+          render();
+          return;
+        }
+        const headers = parsed.shift().map(value => value.trim().toLowerCase());
+        const titleIndex = headers.indexOf("title");
+        const channelIndex = headers.indexOf("channel");
+        const urlIndex = headers.indexOf("url");
+        const dateIndex = headers.findIndex(value => value.includes("upload") || value.includes("date"));
+        const viewsIndex = headers.indexOf("views");
+        rows = parsed.map((values, offset) => ({
+          index: offset + 1,
+          title: values[titleIndex] || "",
+          channel: values[channelIndex] || "",
+          url: values[urlIndex] || "",
+          date: values[dateIndex] || "",
+          views: values[viewsIndex] || ""
+        }));
+        render();
+      });
+
+      searchInput.addEventListener("input", render);
+
+      clearButton.addEventListener("click", () => {
+        fileInput.value = "";
+        searchInput.value = "";
+        rows = [];
+        statusElement.textContent = "Choose ytb.csv to inspect its rows locally in the browser.";
+        render();
+      });
+
+      copyButton.addEventListener("click", async () => {
+        await navigator.clipboard.writeText(manifestElement.value);
+        copyButton.textContent = "Copied";
+        setTimeout(() => { copyButton.textContent = "Copy manifest JSON"; }, 1600);
+      });
+
+      restoreAndBindWorkflow();
+      render();
+    })();
+  </script>
+</body>
+</html>
